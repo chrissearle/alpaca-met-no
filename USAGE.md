@@ -149,11 +149,13 @@ A Site is **Unsafe** when any of these hold, checked in this order:
 1. **No trustworthy Nowcast (Fail Closed).** Missing or doubtful data is never treated as Safe. That means:
    - no Nowcast has been received yet, or
    - the newest Nowcast is older than the staleness limit (default 15 minutes), for example because met.no or your network is down, or
-   - MET Norway reports that **Radar Coverage** isn't available for the Site right now.
+   - MET Norway reports that **Radar Coverage** is temporarily unavailable for the Site.
 2. **Rain is expected.** Some step from now to the end of the **Look-ahead Window** (default 30 minutes) has a rain rate **above** the threshold (default: any rain at all).
 3. **The Dry Period isn't over.** After rain has been seen in the Look-ahead Window, the Site stays Unsafe until the window has been dry for the whole **Dry Period** (default 15 minutes). This stops a passing shower from opening and closing the roof again and again. More rain starts the Dry Period over.
 
 Otherwise the Site is **Safe**.
+
+**A Site outside the radar area is always Safe.** If MET Norway reports _no coverage_ for the Site, the Nowcast can never see rain there. Treating that as Unsafe would mean never imaging at that Site, so it is Safe. The Site's page says so. At such a Site the Safety Monitor won't react to rain, so use another rain sensor there.
 
 **A single failed fetch doesn't make a Site Unsafe.** The last good Nowcast keeps counting until it goes stale, so one network hiccup won't close the roof. A long outage will.
 
@@ -188,6 +190,7 @@ Typical reasons and what they mean:
 | _Rain of 0.4 mm/h expected at 21:35Z, within the Look-ahead Window_                      | Rain is forecast within the window (times are UTC).                                                  |
 | _Waiting out the Dry Period: rain last seen at 21:40Z; Safe from 21:55Z if it stays dry_ | The rain has moved on; the Site becomes Safe at the time shown unless more rain appears.             |
 | _Radar Coverage is 'temporarily unavailable'_                                            | MET Norway's radar can't see this Site right now, so rain can't be ruled out.                        |
+| _No Radar Coverage at this Site: …_ (Safe)                                               | The Site is outside the radar area. It stays Safe whatever the weather.                              |
 | _Nowcast is stale: last successful poll at …_                                            | The server hasn't been able to reach met.no recently.                                                |
 | _No Nowcast received yet: …_                                                             | The server has just started, or can't reach met.no at all. The text after the colon gives the error. |
 
@@ -233,7 +236,7 @@ Polaris's safety trigger and _loop while safe_ condition work with an INDI weath
 
 - Open the Site's page ([step 7](#7-why-is-it-unsafe)) and read the reason.
 - _No Nowcast received yet_ or _stale_: the server can't reach api.met.no. That's a network or server problem, not weather.
-- _Radar Coverage_: check whether the Site is inside the Nordic radar area.
+- _Radar Coverage is 'temporarily unavailable'_: MET Norway's radar is down for the Site. It should clear on its own.
 - _Dry Period_: wait until the time shown.
 
 **It says Unsafe but the sky is clear** (N.I.N.A.)

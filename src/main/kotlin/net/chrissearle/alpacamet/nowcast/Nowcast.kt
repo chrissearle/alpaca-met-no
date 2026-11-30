@@ -2,12 +2,18 @@ package net.chrissearle.alpacamet.nowcast
 
 import java.time.Instant
 
-/** Nowcast's own statement of whether radar data is currently available for a location. */
+/**
+ * Nowcast's own statement of whether radar data is currently available for a location: `ok`,
+ * `temporarily unavailable`, or `no coverage` (the location is outside the radar area, so it never will be).
+ */
 @JvmInline
 value class RadarCoverage(
     val value: String
 ) {
     val isOk: Boolean get() = value == "ok"
+
+    /** The location is outside the radar area: permanent, unlike `temporarily unavailable`. */
+    val isNoCoverage: Boolean get() = value == "no coverage"
 }
 
 /**

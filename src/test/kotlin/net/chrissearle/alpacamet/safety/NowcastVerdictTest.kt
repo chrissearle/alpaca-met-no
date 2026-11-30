@@ -102,11 +102,11 @@ class NowcastVerdictTest :
                 }
             }
 
-            test("a Site outside radar coverage is Unsafe because of Radar Coverage, not a parse failure") {
+            test("a Site outside radar coverage is Safe, and says the Nowcast cannot see rain there") {
                 appTest {
                     pollAll(metNo.fixture("no-coverage.json")) // no precipitation_rate at all
-                    client.isSafe(HOME) shouldBe false
-                    client.get("/setup").bodyAsText() shouldContain "Radar Coverage is 'no coverage'"
+                    client.isSafe(HOME) shouldBe true
+                    client.get("/setup").bodyAsText() shouldContain "No Radar Coverage at this Site"
                 }
             }
 

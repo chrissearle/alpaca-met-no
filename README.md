@@ -28,7 +28,9 @@ For each **Site** (a named place you set up at, such as _Home_, _Stables_ or _Su
 The Site is **Unsafe** when:
 
 - any step within the **Look-ahead Window** (default 30 min) has a rain rate above the **threshold** (default anything above 0 mm/h), **or**
-- the server cannot get a Nowcast it trusts: met.no is unreachable, radar coverage is reported unavailable, or the newest data is more than 15 minutes old. Missing data always counts as Unsafe, never Safe.
+- the server cannot get a Nowcast it trusts: met.no is unreachable, radar coverage is reported temporarily unavailable, or the newest data is more than 15 minutes old. Missing data counts as Unsafe, never Safe.
+
+The one exception is a Site **outside the radar area** (MET Norway reports _no coverage_). There, the Nowcast will never see rain, so the Site is **Safe** and its page says so. Rain can't make it Unsafe, so don't rely on the Safety Monitor at such a Site.
 
 After being Unsafe, a Site only becomes **Safe** again when the Look-ahead Window has stayed dry for the whole **Dry Period** (default 15 min). This stops a passing shower from opening and closing the roof again and again.
 

@@ -43,7 +43,7 @@ MET Norway's hourly weather-model forecast for any location; used only for cloud
 _Avoid_: Forecast, weather forecast
 
 **Radar Coverage**:
-Nowcast's own statement of whether radar data is currently available for a location.
+Nowcast's own statement of whether radar data is currently available for a location: _ok_, _temporarily unavailable_, or _no coverage_ (outside the radar area for good).
 
 ### Safety
 
@@ -67,4 +67,4 @@ How long the Look-ahead Window must stay rain-free after being Unsafe before the
 _Avoid_: Cooldown, hysteresis, re-safe delay
 
 **Fail Closed**:
-The rule that any missing, stale or untrustworthy Nowcast yields Unsafe.
+The rule that any missing, stale or untrustworthy Nowcast yields Unsafe. A Site with no Radar Coverage at all is the one exception: it is Safe, because the Nowcast will never see rain there (see ADR-0002).

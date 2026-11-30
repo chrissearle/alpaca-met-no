@@ -49,9 +49,11 @@ private data class Rain(
 /**
  * The Verdict for a Site from what is known about it. Pure: everything it depends on is passed in. In order:
  *
- * 1. Fail Closed - no Nowcast, a Nowcast older than the staleness limit, or Radar Coverage not ok is Unsafe.
- *    A failed poll does not by itself make a Site Unsafe: the last good Nowcast stands until it is stale,
+ * 1. Fail Closed - no Nowcast, a Nowcast older than the staleness limit, or Radar Coverage temporarily unavailable
+ *    is Unsafe. A failed poll does not by itself make a Site Unsafe: the last good Nowcast stands until it is stale,
  *    so one bad poll doesn't open and close the roof.
+ *    A Site with no Radar Coverage at all is Safe: it is outside the radar area for good, so Unsafe would mean
+ *    never imaging there. The reason says the Nowcast cannot see rain at the Site.
  * 2. Rain - any step from the one covering [now] up to now + Look-ahead Window with rain above the threshold is Unsafe.
  * 3. Dry Period - once rain has been seen in the window, Unsafe until a whole Dry Period has passed since it was last
  *    seen. With no memory of rain (e.g. just started) there is nothing to wait out.
@@ -78,6 +80,12 @@ fun evaluate(
                 UnsafeCause.StaleNowcast,
                 "Nowcast is stale: last successful poll at $lastSuccessAt" +
                     state.lastFailure?.let { " ($it)" }.orEmpty()
+            )
+        }
+
+        nowcast.radarCoverage.isNoCoverage -> {
+            Verdict.Safe(
+                "No Radar Coverage at this Site: the Nowcast cannot see rain here, so rain never makes it Unsafe"
             )
         }
 
