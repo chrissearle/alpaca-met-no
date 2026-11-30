@@ -93,7 +93,7 @@ private data class NowcastDocument(
 
     @Serializable
     data class Details(
-        @SerialName("precipitation_rate") val precipitationRate: Double,
+        @SerialName("precipitation_rate") val precipitationRate: Double? = null,
         @SerialName("air_temperature") val airTemperature: Double? = null,
         @SerialName("relative_humidity") val relativeHumidity: Double? = null,
         @SerialName("wind_speed") val windSpeed: Double? = null,

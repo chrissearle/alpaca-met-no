@@ -15,6 +15,9 @@ import net.chrissearle.alpacamet.appTest
 /** Pretty-printed HTML puts whitespace between tags; assertions shouldn't depend on layout. */
 private fun String.compact() = replace(Regex(">\\s+<"), "><").replace(Regex(">\\s+"), ">").replace(Regex("\\s+<"), "<")
 
+/** How the setup pages mark up an instant for the local-time script. */
+private fun timeTag(iso: String) = """<time datetime="$iso">$iso</time>"""
+
 class SetupPagesTest :
     FunSpec({
         test("/setup lists every Site with its Device Number, coordinates and Verdict") {
@@ -39,7 +42,7 @@ class SetupPagesTest :
                 val page = client.get("/setup/v1/safetymonitor/2/setup").bodyAsText().compact()
 
                 page shouldContain "verdict safe"
-                page shouldContain "2026-11-30T13:47:52Z (4 min 8 s ago)" // Nowcast updated
+                page shouldContain "${timeTag("2026-11-30T13:47:52Z")}(4 min 8 s ago)" // Nowcast updated
                 page shouldContain "Radar Coverage</th><td>ok"
                 page shouldContain "45 minutes" // Cabin's own Look-ahead Window
                 page shouldContain "above 0.5 mm/h"
@@ -53,7 +56,7 @@ class SetupPagesTest :
                 val page = client.get("/setup/v1/safetymonitor/0/setup").bodyAsText().compact()
 
                 page shouldContain "Cloud cover now</th><td>100.0 %"
-                page shouldContain "2026-11-30T13:28:50Z (23 min 10 s ago)"
+                page shouldContain "${timeTag("2026-11-30T13:28:50Z")}(23 min 10 s ago)"
                 page shouldContain "never affects Safe or Unsafe"
             }
         }
@@ -64,7 +67,17 @@ class SetupPagesTest :
                 val page = client.get("/setup/v1/safetymonitor/0/setup").bodyAsText()
 
                 page shouldContain "verdict unsafe"
-                page shouldContain "Rain of 1.2 mm/h expected at 2026-11-30T14:10:00Z"
+                page shouldContain "Rain of 1.2 mm/h expected at ${timeTag("2026-11-30T14:10:00Z")}"
+            }
+        }
+
+        test("instants are marked up so the browser can show them in the viewer's local time, reasons included") {
+            appTest {
+                pollAll(metNo.fixture("rain-in-window.json"))
+                val page = client.get("/setup").bodyAsText()
+
+                page shouldContain "expected at ${timeTag("2026-11-30T14:10:00Z")}, within"
+                page shouldContain "Intl.DateTimeFormat"
             }
         }
 

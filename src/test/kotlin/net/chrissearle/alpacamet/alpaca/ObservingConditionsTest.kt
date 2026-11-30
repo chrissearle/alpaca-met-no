@@ -71,6 +71,15 @@ class ObservingConditionsTest :
             }
         }
 
+        test("outside radar coverage there is no RainRate, but the other values are still read") {
+            appTest {
+                pollAll(metNo.fixture("no-coverage.json"))
+
+                weather("rainrate").errorNumber shouldBe INVALID_OPERATION
+                weather("temperature").value shouldBe 3.0
+            }
+        }
+
         test("with no usable Nowcast, sensor values are an Alpaca error, never made up") {
             appTest {
                 weather("temperature").errorNumber shouldBe INVALID_OPERATION // nothing polled yet

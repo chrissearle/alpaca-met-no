@@ -16,6 +16,7 @@ import kotlinx.html.head
 import kotlinx.html.link
 import kotlinx.html.meta
 import kotlinx.html.p
+import kotlinx.html.script
 import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.style
@@ -24,6 +25,7 @@ import kotlinx.html.tbody
 import kotlinx.html.td
 import kotlinx.html.th
 import kotlinx.html.thead
+import kotlinx.html.time
 import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.unsafe
@@ -133,6 +135,7 @@ private fun HTML.page(
                 +NOT_AFFILIATED_TEXT
             }
         }
+        script { unsafe { +LOCAL_TIME_SCRIPT } }
     }
 }
 
@@ -157,7 +160,7 @@ private fun FlowContent.sitesTable(views: List<SiteView>) {
                     td { a("/setup/v1/safetymonitor/${view.site.deviceNumber}/setup") { +view.site.name } }
                     td { +view.site.coordinates() }
                     td { verdictBadge(view.verdict) }
-                    td { +view.verdict.reason }
+                    td { withTimes(view.verdict.reason) }
                 }
             }
         }
@@ -168,14 +171,14 @@ private fun FlowContent.siteDetails(view: SiteView) {
     val settings = view.site.safety
     section {
         h2 { verdictBadge(view.verdict) }
-        p { +view.verdict.reason }
+        p { withTimes(view.verdict.reason) }
     }
     table {
         tbody {
             row("Device Number", view.site.deviceNumber.toString())
             row("Coordinates", view.site.coordinates())
-            row("Nowcast updated", view.updatedAt?.let { "$it (${age(it, view.now)} ago)" } ?: "no Nowcast yet")
-            row("Last successful poll", view.lastSuccessAt?.let { "$it (${age(it, view.now)} ago)" } ?: "none yet")
+            timeRow("Nowcast updated", view.updatedAt, view.now, "no Nowcast yet")
+            timeRow("Last successful poll", view.lastSuccessAt, view.now, "none yet")
             view.lastFailure?.let { row("Last poll failure", it) }
             row("Radar Coverage", view.radarCoverage)
             row("Look-ahead Window", "${settings.lookAheadMinutes} minutes")
@@ -190,10 +193,7 @@ private fun FlowContent.siteDetails(view: SiteView) {
         table {
             tbody {
                 row("Cloud cover now", view.cloudCover?.let { "$it %" } ?: "not available")
-                row(
-                    "Locationforecast updated",
-                    view.forecastUpdatedAt?.let { "$it (${age(it, view.now)} ago)" } ?: "no Locationforecast yet"
-                )
+                timeRow("Locationforecast updated", view.forecastUpdatedAt, view.now, "no Locationforecast yet")
                 view.forecastFailure?.let { row("Last Locationforecast failure", it) }
             }
         }
@@ -208,6 +208,44 @@ private fun kotlinx.html.TBODY.row(
     th { +label }
     td { +value }
 }
+
+/** An instant and how long ago it was, or [none] when there isn't one yet. */
+private fun kotlinx.html.TBODY.timeRow(
+    label: String,
+    at: Instant?,
+    now: Instant,
+    none: String
+) = tr {
+    th { +label }
+    td {
+        if (at == null) {
+            +none
+        } else {
+            instant(at.toString())
+            +" (${age(at, now)} ago)"
+        }
+    }
+}
+
+/** UTC in the HTML; [LOCAL_TIME_SCRIPT] shows it in the viewer's own time zone. */
+private fun FlowContent.instant(iso: String) =
+    time {
+        attributes["datetime"] = iso
+        +iso
+    }
+
+/** Text such as a Verdict's reason, with each instant in it marked up by [instant]. */
+private fun FlowContent.withTimes(text: String) {
+    var last = 0
+    INSTANT_IN_TEXT.findAll(text).forEach { match ->
+        +text.substring(last, match.range.first)
+        instant(match.value)
+        last = match.range.last + 1
+    }
+    +text.substring(last)
+}
+
+private val INSTANT_IN_TEXT = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z""")
 
 private fun FlowContent.verdictBadge(verdict: Verdict) =
     when (verdict) {
@@ -235,4 +273,17 @@ private val STYLE =
     .safe { background: #1a7f3733; }
     .unsafe { background: #cf222e33; }
     footer { margin-top: 2rem; font-size: .85rem; opacity: .8; }
+    """.trimIndent()
+
+/**
+ * Rewrites every `<time datetime>` into the viewer's local time, keeping the UTC value as a tooltip. Without
+ * JavaScript the page still reads correctly, just in UTC.
+ */
+private val LOCAL_TIME_SCRIPT =
+    """
+    const format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "long" });
+    document.querySelectorAll("time[datetime]").forEach((el) => {
+      const at = new Date(el.dateTime);
+      if (!isNaN(at)) { el.title = el.dateTime; el.textContent = format.format(at); }
+    });
     """.trimIndent()

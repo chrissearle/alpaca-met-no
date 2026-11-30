@@ -2,6 +2,9 @@ package net.chrissearle.alpacamet.safety
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.boolean
@@ -96,6 +99,14 @@ class NowcastVerdictTest :
                 appTest {
                     pollAll(metNo.fixture("radar-unavailable.json"))
                     client.isSafe(HOME) shouldBe false
+                }
+            }
+
+            test("a Site outside radar coverage is Unsafe because of Radar Coverage, not a parse failure") {
+                appTest {
+                    pollAll(metNo.fixture("no-coverage.json")) // no precipitation_rate at all
+                    client.isSafe(HOME) shouldBe false
+                    client.get("/setup").bodyAsText() shouldContain "Radar Coverage is 'no coverage'"
                 }
             }
 

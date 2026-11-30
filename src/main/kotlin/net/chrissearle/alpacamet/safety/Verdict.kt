@@ -40,6 +40,12 @@ fun interface Verdicts {
 
 private val STEP_LENGTH: Duration = Duration.ofMinutes(5)
 
+/** A step with a measured precipitation rate above the threshold. */
+private data class Rain(
+    val time: Instant,
+    val rate: Double
+)
+
 /**
  * The Verdict for a Site from what is known about it. Pure: everything it depends on is passed in. In order:
  *
@@ -93,18 +99,18 @@ private fun rainVerdict(
 ): Verdict {
     val windowEnd = now.plus(Duration.ofMinutes(settings.lookAheadMinutes.toLong()))
     val rain =
-        nowcast.steps.firstOrNull { step ->
-            step.time.plus(STEP_LENGTH) > now &&
-                step.time <= windowEnd &&
-                step.precipitationRate > settings.rainThresholdMmPerHour
-        }
+        nowcast.steps
+            .filter { step -> step.time.plus(STEP_LENGTH) > now && step.time <= windowEnd }
+            .firstNotNullOfOrNull { step ->
+                step.precipitationRate?.takeIf { it > settings.rainThresholdMmPerHour }?.let { Rain(step.time, it) }
+            }
     val dryFrom = rainLastSeenAt?.plus(Duration.ofMinutes(settings.dryPeriodMinutes.toLong()))
 
     return when {
         rain != null -> {
             Verdict.Unsafe(
                 UnsafeCause.Rain,
-                "Rain of ${rain.precipitationRate} mm/h expected at ${rain.time}, within the Look-ahead Window"
+                "Rain of ${rain.rate} mm/h expected at ${rain.time}, within the Look-ahead Window"
             )
         }
 

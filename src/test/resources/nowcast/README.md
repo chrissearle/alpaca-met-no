@@ -11,6 +11,7 @@ The other files are edited copies, used to make each scenario happen:
 | `rain-at-threshold.json` | 0.5 mm/h at 14:00 |
 | `radar-unavailable.json` | `radar_coverage` set to `temporarily unavailable` |
 | `malformed.json` | truncated after 500 characters |
+| `no-coverage.json` | the shape MET Norway sends for a location with no radar at all: `radar_coverage` set to `no coverage`, only the first step, and no `precipitation_rate` in it |
 
 Tests set the clock to 2026-11-30T13:52:00Z.
 
