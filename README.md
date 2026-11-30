@@ -8,6 +8,8 @@ A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/), built on we
 
 It covers **the Nordic area only**, because that is where MET Norway's Nowcast has radar coverage.
 
+**Using it from N.I.N.A.?** See **[USAGE.md](USAGE.md)**: setting up a profile per Site, reading the Verdict, and troubleshooting. This README covers what the server is, and how to run and build it.
+
 ---
 
 ## How it decides
