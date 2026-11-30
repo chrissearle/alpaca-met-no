@@ -29,6 +29,15 @@ class ConfigurationTest :
             }
         }
 
+        test("discovery settings are validated") {
+            val error =
+                shouldThrow<InvalidConfiguration> {
+                    appTest(overrides = mapOf("alpaca.discovery.enabled" to "maybe")) { startApplication() }
+                }
+
+            error.message shouldContain "alpaca.discovery.enabled must be true or false"
+        }
+
         test("every problem in the config is reported at once") {
             val error =
                 shouldThrow<InvalidConfiguration> {

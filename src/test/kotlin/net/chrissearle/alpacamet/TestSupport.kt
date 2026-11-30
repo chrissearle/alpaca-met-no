@@ -17,6 +17,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.headersOf
 import io.ktor.server.config.ApplicationConfig
+import io.ktor.server.config.MapApplicationConfig
+import io.ktor.server.config.mergeWith
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
@@ -144,13 +146,14 @@ class AppTestContext(
 /** Runs the real application with a config from test resources, a fake met.no and a clock the test controls. */
 fun appTest(
     configResource: String = SITES_CONFIG,
+    overrides: Map<String, String> = emptyMap(),
     block: suspend AppTestContext.() -> Unit
 ) = testApplication {
     val clock = MutableClock(FIXTURE_NOW)
     val metNo = FakeMetNo()
     var runtime: Runtime? = null
 
-    environment { config = ApplicationConfig(configResource) }
+    environment { config = ApplicationConfig(configResource).mergeWith(MapApplicationConfig(overrides.toList())) }
     application {
         runtime = alpacaMet(Dependencies(clock = clock, httpEngine = { metNo.engine }, startPolling = false))
     }

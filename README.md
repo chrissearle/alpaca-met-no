@@ -66,7 +66,9 @@ docker run -d --name alpaca-met-no \
 ```
 
 - **11111/tcp**: the Alpaca API and setup pages (the conventional Alpaca port).
-- **32227/udp**: Alpaca discovery, so N.I.N.A. can find the server by itself.
+- **32227/udp**: Alpaca discovery, so N.I.N.A. can find the server by itself. The server answers a discovery broadcast with the port of its Alpaca API (11111, or whatever `PORT` sets).
+
+Discovery is a LAN broadcast, so it only works when the server sees the LAN's broadcasts directly: on the host itself or with host networking (`--network host`), not behind Docker's default bridge network. If N.I.N.A. can't find the server, add it by host and port instead (see below). On macOS, allow Java to accept incoming connections when the firewall asks.
 
 ### Configuration
 
@@ -110,7 +112,7 @@ Notes:
 
 ### Kubernetes
 
-UDP broadcast discovery normally can't reach a pod, so set `alpaca.discovery.enabled: false` and add the device in N.I.N.A. by host and port.
+UDP broadcast discovery normally can't reach a pod, so set `alpaca.discovery.enabled: false` and add the device in N.I.N.A. by host and port. (`alpaca.discovery.port`, default 32227, changes the discovery port, but Alpaca clients always probe 32227.)
 
 Health endpoints for probes:
 

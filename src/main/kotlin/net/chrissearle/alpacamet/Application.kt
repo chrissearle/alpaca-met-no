@@ -15,6 +15,7 @@ import net.chrissearle.alpacamet.alpaca.configureAlpacaRouting
 import net.chrissearle.alpacamet.alpaca.configureManagementRouting
 import net.chrissearle.alpacamet.config.InvalidConfiguration
 import net.chrissearle.alpacamet.config.toAppConfig
+import net.chrissearle.alpacamet.discovery.AlpacaDiscovery
 import net.chrissearle.alpacamet.nowcast.NowcastClient
 import net.chrissearle.alpacamet.nowcast.NowcastPoller
 import net.chrissearle.alpacamet.nowcast.SiteStates
@@ -95,6 +96,7 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
     configureSetupPages(config.sites, verdicts, states, dependencies.clock)
 
     if (dependencies.startPolling) poller.start(this)
+    if (config.discovery.enabled) AlpacaDiscovery(config.discovery.port, config.alpacaPort).start(this)
 
     return Runtime(config.sites, poller, states, verdicts)
 }

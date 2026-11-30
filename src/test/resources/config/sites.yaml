@@ -1,3 +1,7 @@
+alpaca:
+  discovery:
+    enabled: false   # tests that need discovery turn it on with a free port
+
 metno:
   userAgent: "alpaca-met-no-test/1.0 test@example.com"
 

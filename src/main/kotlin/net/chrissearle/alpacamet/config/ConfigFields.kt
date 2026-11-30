@@ -66,3 +66,12 @@ internal fun fullName(
     label: String,
     path: String
 ) = if (path.startsWith(label)) path else "$label.${path.substringAfterLast('.')}"
+
+internal fun ApplicationConfig.optionalBoolean(
+    path: String,
+    label: String,
+    default: Boolean
+): Either<String, Boolean> =
+    stringOrNull(path)?.let {
+        it.lowercase().toBooleanStrictOrNull()?.right() ?: "${fullName(label, path)} must be true or false".left()
+    } ?: default.right()

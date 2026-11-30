@@ -28,11 +28,22 @@ data class SafetySettings(
     }
 }
 
+data class DiscoverySettings(
+    val enabled: Boolean = true,
+    val port: Int = DEFAULT_DISCOVERY_PORT
+)
+
 data class AppConfig(
     val userAgent: String,
     val metNoBaseUrl: String,
-    val sites: Sites
+    val sites: Sites,
+    /** The HTTP port the Alpaca API listens on - what discovery tells clients. */
+    val alpacaPort: Int = DEFAULT_ALPACA_PORT,
+    val discovery: DiscoverySettings = DiscoverySettings()
 )
+
+const val DEFAULT_ALPACA_PORT = 11111
+const val DEFAULT_DISCOVERY_PORT = 32227
 
 const val DEFAULT_MET_NO_BASE_URL = "https://api.met.no"
 
@@ -48,15 +59,25 @@ fun ApplicationConfig.toAppConfig(): EitherNel<String, AppConfig> =
     safetySettings(label = "safety", fallback = SafetySettings()).flatMap { defaults ->
         Either.zipOrAccumulate(
             requiredString("metno.userAgent", "metno.userAgent").toEitherNel(),
-            sites(defaults)
-        ) { userAgent, sites ->
+            sites(defaults),
+            optionalInt("ktor.deployment.port", "ktor.deployment.port", DEFAULT_ALPACA_PORT).toEitherNel(),
+            discovery()
+        ) { userAgent, sites, alpacaPort, discovery ->
             AppConfig(
                 userAgent = userAgent,
                 metNoBaseUrl = stringOrNull("metno.baseUrl") ?: DEFAULT_MET_NO_BASE_URL,
-                sites = sites
+                sites = sites,
+                alpacaPort = alpacaPort,
+                discovery = discovery
             )
         }
     }
+
+private fun ApplicationConfig.discovery(): EitherNel<String, DiscoverySettings> =
+    Either.zipOrAccumulate(
+        optionalBoolean("alpaca.discovery.enabled", "alpaca.discovery.enabled", default = true).toEitherNel(),
+        optionalInt("alpaca.discovery.port", "alpaca.discovery.port", DEFAULT_DISCOVERY_PORT).toEitherNel()
+    ) { enabled, port -> DiscoverySettings(enabled, port) }
 
 private fun ApplicationConfig.sites(defaults: SafetySettings): EitherNel<String, Sites> {
     val entries = if (hasPath("sites")) configList("sites") else emptyList()
