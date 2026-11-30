@@ -151,14 +151,23 @@ The tests replay recorded Nowcast responses, so they never call met.no.
 
 ### Checking Alpaca compliance with ConformU
 
-[ConformU](https://github.com/ASCOMInitiative/ConformU) is ASCOM's cross-platform conformance checker for Windows, macOS and Linux. It tells you whether a device behaves the way Alpaca clients such as N.I.N.A. expect. It isn't run in CI. Run it by hand against a running server before a release, or after changing anything in the Alpaca API.
+[ConformU](https://github.com/ASCOMInitiative/ConformU) is ASCOM's cross-platform conformance checker for Windows, macOS and Linux. It tells you whether a device behaves the way Alpaca clients such as N.I.N.A. expect. CI runs it automatically (see below). To check by hand, for example with your own config or a real Nowcast:
 
 1. Start the server with a config containing at least one Site (`./gradlew run`, or the container).
 2. Open ConformU and choose the device. Either let it discover the server, or enter the host, port `11111`, device type and the Site's device number by hand.
 3. Run the conformance check for **SafetyMonitor**, then again for **ObservingConditions**, on the same device number.
 4. Fix any errors it reports. Issues and information messages are worth reading too. For example, ObservingConditions properties the Nowcast doesn't provide are *expected* to be reported as not implemented.
 
-ConformU also has a command-line mode, useful on a headless Linux box; `conformu --help` lists the options.
+CI runs the same checks on every push. It runs `alpacaprotocol` and `conformance` for each device type against a server whose met.no requests go to a local stub, so results don't depend on the weather. The results appear in the GitHub Actions **job summary**, with errors and issues also shown as **annotations** on the run and on pull requests.
+
+ConformU also has a command-line mode for running it yourself without a GUI:
+
+```bash
+conformu alpacaprotocol http://localhost:11111/api/v1/safetymonitor/0 -n protocol.log -r protocol.json
+conformu conformance    http://localhost:11111/api/v1/safetymonitor/0 -n conformance.log -r conformance.json
+```
+
+It exits non-zero when it finds errors or issues. `-r` writes a machine-readable JSON results file. On Linux, ConformU needs the ICU library (`libicu`, already present on most desktop distributions). Without it, it stops immediately with a "Couldn't find a valid ICU package" error.
 
 ## Credits
 
