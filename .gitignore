@@ -1,0 +1,21 @@
+.gradle
+.kotlin
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+
+### VS Code ###
+.vscode/
+
+### Local ###
+mise.local.toml
+dev.env
+
+# Generated in CI by the build-info step
+src/main/resources/build-info.properties
