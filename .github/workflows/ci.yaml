@@ -12,6 +12,7 @@ on:
       - "gradlew"
       - "Dockerfile"
       - ".dockerignore"
+      - "ci/**"
       - ".github/workflows/**"
   pull_request:
     branches:
@@ -24,6 +25,7 @@ on:
       - "gradlew"
       - "Dockerfile"
       - ".dockerignore"
+      - "ci/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -117,3 +119,71 @@ jobs:
             echo
             echo "Pushed \`${IMAGE}:sha-${GITHUB_SHA::7}\` (linux/amd64, linux/arm64)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  conformu:
+    # ASCOM's ConformU checks the running server the way N.I.N.A. and other Alpaca clients will use it.
+    # met.no is replaced by a local stub serving a recorded Nowcast, so results never depend on the weather.
+    runs-on: ubuntu-latest
+    env:
+      # renovate: datasource=github-releases depName=ASCOMInitiative/ConformU
+      CONFORMU_VERSION: "4.5.3"
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew installDist
+
+      - name: Start stub met.no
+        run: |
+          mkdir -p build/metno-stub/weatherapi/nowcast/2.0
+          cp src/test/resources/nowcast/dry.json build/metno-stub/weatherapi/nowcast/2.0/complete
+          nohup python3 -m http.server 8099 --bind 127.0.0.1 --directory build/metno-stub > build/metno-stub.log 2>&1 &
+
+      - name: Start alpaca-met-no
+        run: |
+          ALPACA_MET_CONFIG=ci/conformu-config.yaml nohup build/install/alpaca-met-no/bin/alpaca-met-no > build/server.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://127.0.0.1:11111/health/ready && exit 0
+            sleep 1
+          done
+          cat build/server.log
+          exit 1
+
+      - name: Cache ConformU
+        id: conformu-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/conformu
+          key: conformu-${{ env.CONFORMU_VERSION }}-linux-x64
+
+      - name: Download ConformU
+        if: steps.conformu-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/conformu
+          curl -fsSL "https://github.com/ASCOMInitiative/ConformU/releases/download/v${CONFORMU_VERSION}/conformu.${CONFORMU_VERSION}.linux-x64.tar.gz" \
+            | tar -xz -C ~/conformu
+
+      - name: ConformU
+        # ConformU needs libicu, which ubuntu-latest already has (it ships .NET). Other environments must install it.
+        run: ci/conformu-check.sh ~/conformu/conformu http://127.0.0.1:11111 build/conformu
+
+      - name: Upload ConformU logs if failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformu
+          retention-days: 7
+          path: |
+            build/conformu/
+            build/server.log
+            build/metno-stub.log

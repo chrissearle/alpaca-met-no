@@ -1,0 +1,15 @@
+# Configuration for the ConformU job in CI: one Site, discovery off, and met.no replaced by a local stub
+# serving a recorded Nowcast, so the results never depend on the weather or on api.met.no.
+alpaca:
+  discovery:
+    enabled: false
+
+metno:
+  userAgent: "alpaca-met-no-ci github.com/chrissearle/alpaca-met-no"
+  baseUrl: "http://127.0.0.1:8099"
+
+sites:
+  - deviceNumber: 0
+    name: CI
+    latitude: 59.9139
+    longitude: 10.7522
