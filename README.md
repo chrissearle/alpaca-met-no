@@ -1,0 +1,164 @@
+# alpaca-met-no
+
+> **Status: under development.** This README describes the intended behaviour.
+
+A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/), built on weather radar.
+
+`alpaca-met-no` is a small [ASCOM Alpaca](https://ascom-standards.org/About/Index.htm) server. It watches MET Norway's radar-based **Nowcast** for each place you image from and tells N.I.N.A. whether rain is on its way, so N.I.N.A. can park the mount and close the roof before the first drops arrive.
+
+It covers **the Nordic area only**, because that is where MET Norway's Nowcast has radar coverage.
+
+---
+
+## How it decides
+
+For each **Site** (a named place you set up at, such as *Home*, *Stables* or *Summer cabin*), the server fetches the Nowcast every few minutes. The Nowcast gives the expected rain rate in 5-minute steps for the next two hours.
+
+The Site is **Unsafe** when:
+
+- any step within the **Look-ahead Window** (default 30 min) has a rain rate above the **threshold** (default anything above 0 mm/h), **or**
+- the server cannot get a Nowcast it trusts: met.no is unreachable, radar coverage is reported unavailable, or the newest data is more than 15 minutes old. Missing data always counts as Unsafe, never Safe.
+
+After being Unsafe, a Site only becomes **Safe** again when the Look-ahead Window has stayed dry for the whole **Dry Period** (default 15 min). This stops a passing shower from opening and closing the roof again and again.
+
+When the server starts, it has no rain history, so it reports Safe straight away if the Look-ahead Window is dry. A redeploy therefore doesn't trigger safety actions on every rig.
+
+Every N.I.N.A. install connected to the same Site sees the same verdict.
+
+## What N.I.N.A. sees
+
+Each Site appears as **two Alpaca devices that share one device number**:
+
+| Device | Use in N.I.N.A. | Provides |
+|---|---|---|
+| **SafetyMonitor** | *Equipment → Safety Monitor* | `IsSafe`: the Safe/Unsafe verdict above |
+| **ObservingConditions** | *Equipment → Weather* | Current Nowcast step: `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection` |
+
+Other ObservingConditions values (cloud cover, pressure, sky quality, …) are not available from the Nowcast and are reported as *not implemented*.
+
+## Sites and device numbers
+
+Alpaca gives N.I.N.A. no way to tell a server *where* it is. A connection consists of only a host, a port and a **device number**. So each Site is defined in the server's config and given a fixed device number, and **the device number you connect to is the Site you're at**.
+
+Using a portable rig at several places works well with N.I.N.A. profiles:
+
+1. Create one N.I.N.A. profile per place (*Home*, *Stables*, …). You probably already do this, since the profile also holds the site latitude and longitude for the mount.
+2. In each profile, point the Safety Monitor (and Weather, if you use it) at that place's device number.
+3. When you move, switch profile. Nothing changes on the server.
+
+Device numbers are written explicitly in the config, not taken from their order in the list. Removing a Site therefore never shifts another Site onto a number an old profile still uses. Connecting to a device number that has no Site fails with an error, instead of quietly giving you somewhere else's weather.
+
+To check which number is which, open `http://<server>:11111/setup` in a browser. It lists every Site with its device number, coordinates, current verdict and how fresh the Nowcast is.
+
+## Running it
+
+### Container
+
+Images are published to the GitHub Container Registry for `amd64` and `arm64`, so they run on a Raspberry Pi in the observatory too.
+
+```bash
+docker run -d --name alpaca-met-no \
+  -p 11111:11111 \
+  -p 32227:32227/udp \
+  -v "$PWD/application.yaml:/config/application.yaml:ro" \
+  ghcr.io/chrissearle/alpaca-met-no:latest \
+  /opt/app/bin/alpaca-met-no -config=/config/application.yaml
+```
+
+- **11111/tcp**: the Alpaca API and setup pages (the conventional Alpaca port).
+- **32227/udp**: Alpaca discovery, so N.I.N.A. can find the server by itself.
+
+### Configuration
+
+All configuration is in one YAML file:
+
+```yaml
+ktor:
+  deployment:
+    port: 11111
+
+metno:
+  # Required by MET Norway's terms of service: identify the app and give a way to contact you.
+  userAgent: "alpaca-met-no/1.0 you@example.com"
+
+alpaca:
+  discovery:
+    enabled: true            # set false when running in Kubernetes (see below)
+
+safety:                      # defaults for every Site
+  lookAheadMinutes: 30
+  rainThresholdMmPerHour: 0.0   # Unsafe when the rain rate is ABOVE this
+  dryPeriodMinutes: 15
+  staleAfterMinutes: 15
+
+sites:
+  - deviceNumber: 0
+    name: Home
+    latitude: 59.9139
+    longitude: 10.7522
+  - deviceNumber: 1
+    name: Mountain cabin
+    latitude: 61.1153
+    longitude: 10.4662
+    lookAheadMinutes: 45     # any safety setting can be overridden per Site
+```
+
+Notes:
+
+- Coordinates are rounded to 4 decimal places (about 10 m) before they are sent to met.no, as MET Norway's terms require.
+- The server refuses to start if two Sites share a device number or a coordinate is out of range.
+- A Site outside the Nowcast area isn't rejected at startup, because only met.no can tell. That Site simply reports Unsafe, and the setup page shows why.
+
+### Kubernetes
+
+UDP broadcast discovery normally can't reach a pod, so set `alpaca.discovery.enabled: false` and add the device in N.I.N.A. by host and port.
+
+Health endpoints for probes:
+
+| Endpoint | Meaning |
+|---|---|
+| `/health/live` | The process is up |
+| `/health/ready` | Config is loaded and the first Nowcast poll has been attempted |
+| `/version` | The build version |
+
+Readiness deliberately does **not** depend on met.no being reachable. If met.no is down, the server should stay up and report Unsafe. It should not drop out of the cluster and leave N.I.N.A. with nothing to talk to.
+
+To add tracing, attach an OpenTelemetry Java agent through `JAVA_OPTS`. None is bundled.
+
+## Adding it in N.I.N.A.
+
+1. Open *Equipment → Safety Monitor*.
+2. If discovery is on, refresh the device list and pick **alpaca-met-no – \<Site name\>**.
+   If discovery is off, add an Alpaca device by hand with the server's host, port `11111` and the Site's device number.
+3. Connect. Do the same under *Equipment → Weather* if you want the rain rate and other values.
+
+The device's settings button opens the setup page for that Site.
+
+## Security
+
+Alpaca has no authentication, and neither does this server. Anyone who can reach it can read your Sites' names and coordinates. **Run it only on a trusted network**: your LAN, or a VPN back to it from the cabin.
+
+## Building from source
+
+Requires JDK 25.
+
+```bash
+./gradlew check        # tests, detekt and kotlinter
+./gradlew installDist  # build/install/alpaca-met-no/bin/alpaca-met-no
+```
+
+The tests replay recorded Nowcast responses, so they never call met.no.
+
+Alpaca compliance is checked by hand with ASCOM's cross-platform [ConformU](https://github.com/ASCOMInitiative/ConformU) tool against a running server.
+
+## Credits
+
+- **Weather data from [MET Norway](https://www.met.no/)** via [api.met.no](https://api.met.no/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Nowcast product is built on the Nordic weather radar network.
+- **[ASCOM Alpaca](https://ascom-standards.org/)**: the open device protocol this server implements.
+- **[N.I.N.A.](https://nighttime-imaging.eu/)** (Nighttime Imaging 'N' Astronomy): the imaging suite this was built for.
+
+This project is **not affiliated with or endorsed by MET Norway, the ASCOM Initiative or the N.I.N.A. project.**
+
+## Licence
+
+[MIT](LICENSE.md)
