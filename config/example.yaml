@@ -5,6 +5,7 @@
 metno:
   # Required by MET Norway's terms of service: identify the app and give a way to contact you.
   userAgent: "alpaca-met-no/0.1 you@example.com"
+  # baseUrl: https://api.met.no    # default; only change it to point at a stub for testing
 
 safety:                          # defaults for every Site (these are the built-in values)
   lookAheadMinutes: 30

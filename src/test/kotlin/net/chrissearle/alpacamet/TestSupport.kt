@@ -1,30 +1,149 @@
 package net.chrissearle.alpacamet
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.get
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.headersOf
 import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.SocketTimeoutException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlin.time.Duration
+import kotlin.time.toJavaDuration
 
 const val SITES_CONFIG = "config/sites.yaml"
 
-/** Runs the real application with a config from test resources, driven over HTTP only. */
+/** The time the recorded fixtures are made for: inside their first 5-minute step. */
+val FIXTURE_NOW: Instant = Instant.parse("2026-11-30T13:52:00Z")
+
+const val HOME = "/api/v1/safetymonitor/0"
+const val CABIN = "/api/v1/safetymonitor/2"
+
+class MutableClock(
+    var instant: Instant
+) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId?): Clock = this
+
+    override fun instant(): Instant = instant
+
+    fun advance(by: Duration) {
+        instant = instant.plus(by.toJavaDuration())
+    }
+}
+
+typealias MetNoHandler = suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
+
+/** A stand-in for api.met.no: answers with whatever the test sets, and records every request it gets. */
+class FakeMetNo {
+    val requests = mutableListOf<HttpRequestData>()
+
+    var handler: MetNoHandler = fixture("dry.json")
+
+    val engine =
+        MockEngine { request ->
+            requests += request
+            handler(request)
+        }
+
+    fun fixture(
+        name: String,
+        lastModified: Instant? = null,
+        expires: Instant? = null
+    ): MetNoHandler =
+        {
+            val headers =
+                listOfNotNull(
+                    HttpHeaders.ContentType to listOf("application/json"),
+                    lastModified?.let { time -> HttpHeaders.LastModified to listOf(time.httpDate()) },
+                    expires?.let { time -> HttpHeaders.Expires to listOf(time.httpDate()) }
+                )
+            respond(loadFixture("/nowcast/$name"), HttpStatusCode.OK, headersOf(*headers.toTypedArray()))
+        }
+
+    fun status(code: HttpStatusCode): MetNoHandler = { respond("", code) }
+
+    val notModified: MetNoHandler = { respond("", HttpStatusCode.NotModified) }
+
+    val timeout: MetNoHandler = { throw SocketTimeoutException("simulated timeout") }
+}
+
+fun Instant.httpDate(): String = DateTimeFormatter.RFC_1123_DATE_TIME.format(atZone(ZoneOffset.UTC))
+
+fun loadFixture(path: String): String = FakeMetNo::class.java.getResource(path)!!.readText()
+
+/** What a test can do with the running application. */
+class AppTestContext(
+    private val builder: ApplicationTestBuilder,
+    val clock: MutableClock,
+    val metNo: FakeMetNo,
+    private val runtime: () -> Runtime
+) {
+    val client: HttpClient get() = builder.client
+
+    suspend fun startApplication() = builder.startApplication()
+
+    /** Runs one poll cycle for every Site against the fake met.no. */
+    suspend fun pollAll() {
+        builder.startApplication()
+        runtime().poller.pollAll()
+    }
+
+    suspend fun pollAll(handler: MetNoHandler) {
+        metNo.handler = handler
+        pollAll()
+    }
+
+    /** Polls one Site with [handler] answering, and returns how long the poller would wait before the next poll. */
+    suspend fun pollSite(
+        handler: MetNoHandler,
+        deviceNumber: Int = 0
+    ): Duration {
+        metNo.handler = handler
+        builder.startApplication()
+        val site = runtime().sites.all.first { it.deviceNumber.value == deviceNumber }
+        return runtime().poller.poll(site)
+    }
+}
+
+/** Runs the real application with a config from test resources, a fake met.no and a clock the test controls. */
 fun appTest(
     configResource: String = SITES_CONFIG,
-    block: suspend ApplicationTestBuilder.() -> Unit
+    block: suspend AppTestContext.() -> Unit
 ) = testApplication {
+    val clock = MutableClock(FIXTURE_NOW)
+    val metNo = FakeMetNo()
+    var runtime: Runtime? = null
+
     environment { config = ApplicationConfig(configResource) }
-    application { module() }
-    block()
+    application {
+        runtime = alpacaMet(Dependencies(clock = clock, httpEngine = { metNo.engine }, startPolling = false))
+    }
+
+    AppTestContext(this, clock, metNo) { runtime!! }.block()
 }
 
 suspend fun HttpResponse.json(): JsonObject = Json.parseToJsonElement(bodyAsText()).jsonObject
@@ -47,3 +166,12 @@ suspend fun HttpClient.alpacaPut(
     put(path) {
         setBody(FormDataContent(Parameters.build { form.forEach { (name, value) -> append(name, value.toString()) } }))
     }
+
+/** Connects [clientId] to the SafetyMonitor at [device] and returns its IsSafe. */
+suspend fun HttpClient.isSafe(
+    device: String,
+    clientId: Int = 1
+): Boolean {
+    alpacaPut("$device/connect", "ClientID" to clientId)
+    return alpacaGet("$device/issafe", "ClientID" to clientId).json()["Value"]!!.jsonPrimitive.boolean
+}

@@ -23,8 +23,20 @@ class MonitoringTest :
             }
         }
 
-        test("readiness is OK") {
+        test("readiness waits for every Site's first poll attempt") {
             appTest {
+                client.get("/health/ready").status shouldBe HttpStatusCode.ServiceUnavailable
+
+                pollAll()
+
+                client.get("/health/ready").status shouldBe HttpStatusCode.OK
+            }
+        }
+
+        test("readiness does not depend on met.no being up") {
+            appTest {
+                pollAll(metNo.status(HttpStatusCode.InternalServerError))
+
                 client.get("/health/ready").status shouldBe HttpStatusCode.OK
             }
         }

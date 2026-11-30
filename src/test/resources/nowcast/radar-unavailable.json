@@ -1,0 +1,275 @@
+{
+ "type": "Feature",
+ "geometry": {
+  "type": "Point",
+  "coordinates": [
+   10.7522,
+   59.9139,
+   5
+  ]
+ },
+ "properties": {
+  "meta": {
+   "updated_at": "2026-11-30T13:47:52Z",
+   "units": {
+    "air_temperature": "celsius",
+    "apparent_air_temperature": "celsius",
+    "precipitation_amount": "mm",
+    "precipitation_rate": "mm/h",
+    "relative_humidity": "%",
+    "ultraviolet_index_clear_sky": "1",
+    "wind_from_direction": "degrees",
+    "wind_speed": "m/s",
+    "wind_speed_of_gust": "m/s"
+   },
+   "radar_coverage": "temporarily unavailable"
+  },
+  "timeseries": [
+   {
+    "time": "2026-11-30T13:50:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "air_temperature": 3.0,
+       "apparent_air_temperature": 3.0,
+       "precipitation_rate": 0.0,
+       "relative_humidity": 98.7,
+       "ultraviolet_index_clear_sky": 0.0,
+       "wind_from_direction": 234.7,
+       "wind_speed": 0.5,
+       "wind_speed_of_gust": 2.0
+      }
+     },
+     "next_1_hours": {
+      "summary": {
+       "symbol_code": "fog"
+      },
+      "details": {
+       "precipitation_amount": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T13:55:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:05:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:10:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:15:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:20:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:25:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:30:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:35:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:40:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:45:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:50:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T14:55:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:00:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:05:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:10:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:15:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:20:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:25:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:30:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:35:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   },
+   {
+    "time": "2026-11-30T15:40:00Z",
+    "data": {
+     "instant": {
+      "details": {
+       "precipitation_rate": 0.0
+      }
+     }
+    }
+   }
+  ]
+ }
+}

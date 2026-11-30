@@ -103,6 +103,7 @@ Notes:
 
 - Coordinates are rounded to 4 decimal places (about 10 m) before they are sent to met.no, as MET Norway's terms require.
 - `safety` can be left out entirely; the values shown are the defaults.
+- `metno.baseUrl` (default `https://api.met.no`) only needs changing to point the server at a stub, as CI does.
 - The server listens on port 11111. Set the `PORT` environment variable to change it.
 - The server refuses to start if the config is invalid: no Sites, a missing User-Agent, two Sites sharing a device number, a negative device number, a blank name, or a coordinate out of range. It lists every problem at once.
 - A Site outside the Nowcast area isn't rejected at startup, because only met.no can tell. That Site simply reports Unsafe, and the setup page shows why.

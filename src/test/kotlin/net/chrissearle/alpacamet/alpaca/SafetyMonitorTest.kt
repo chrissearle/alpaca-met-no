@@ -12,12 +12,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import net.chrissearle.alpacamet.HOME
 import net.chrissearle.alpacamet.alpacaGet
 import net.chrissearle.alpacamet.alpacaPut
 import net.chrissearle.alpacamet.appTest
 import net.chrissearle.alpacamet.json
 
-private const val HOME = "/api/v1/safetymonitor/0"
 private const val NOT_CONNECTED = 0x407
 
 class SafetyMonitorTest :

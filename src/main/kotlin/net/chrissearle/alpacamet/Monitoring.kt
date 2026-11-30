@@ -2,6 +2,7 @@ package net.chrissearle.alpacamet
 
 import arrow.core.raise.either
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
@@ -18,7 +19,7 @@ import java.util.UUID
 
 private const val HEALTH_PATH = "/health"
 
-fun Application.configureMonitoring() {
+fun Application.configureMonitoring(isReady: () -> Boolean) {
     install(CallLogging) {
         level = Level.INFO
         filter { call -> !call.request.path().startsWith(HEALTH_PATH) }
@@ -41,10 +42,17 @@ fun Application.configureMonitoring() {
             call.respondText("OK")
         }
 
-        // Readiness: gains real conditions once Sites are polled (config loaded, first poll attempted).
-        // It must never depend on met.no being reachable - an outage should report Unsafe, not drop the pod.
+        // Readiness: config is loaded and every Site has had a poll attempt - whatever its result.
+        // It must never depend on met.no being reachable: an outage should report Unsafe, not drop the pod.
         get("$HEALTH_PATH/ready") {
-            call.respondText("OK")
+            if (isReady()) {
+                call.respondText("OK")
+            } else {
+                call.respondText(
+                    "Waiting for the first Nowcast poll of every Site",
+                    status = HttpStatusCode.ServiceUnavailable
+                )
+            }
         }
     }
 }

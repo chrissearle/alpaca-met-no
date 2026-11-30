@@ -1,7 +1,13 @@
 package net.chrissearle.alpacamet
 
 import arrow.core.getOrElse
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.UserAgent
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.cio.EngineMain
 import net.chrissearle.alpacamet.alpaca.Devices
 import net.chrissearle.alpacamet.alpaca.ServerTransactions
@@ -9,11 +15,17 @@ import net.chrissearle.alpacamet.alpaca.configureAlpacaRouting
 import net.chrissearle.alpacamet.alpaca.configureManagementRouting
 import net.chrissearle.alpacamet.config.InvalidConfiguration
 import net.chrissearle.alpacamet.config.toAppConfig
-import net.chrissearle.alpacamet.safety.NoNowcastVerdicts
+import net.chrissearle.alpacamet.nowcast.NowcastClient
+import net.chrissearle.alpacamet.nowcast.NowcastPoller
+import net.chrissearle.alpacamet.nowcast.SiteStates
+import net.chrissearle.alpacamet.safety.NowcastVerdicts
+import net.chrissearle.alpacamet.site.Sites
 import java.time.Clock
 
 /** Environment variable naming the user's config file (Sites, met.no User-Agent, safety settings). */
 const val CONFIG_ENV = "ALPACA_MET_CONFIG"
+
+private const val REQUEST_TIMEOUT_MILLIS = 10_000L
 
 /**
  * When [CONFIG_ENV] is set (and no -config was given), the user's file is merged over the packaged
@@ -31,14 +43,51 @@ internal fun withUserConfig(
         args + arrayOf("-config=application.yaml", "-config=$userConfig")
     }
 
+/** What differs between production and tests: time, the met.no HTTP engine, and whether polling runs by itself. */
+class Dependencies(
+    val clock: Clock = Clock.systemUTC(),
+    val httpEngine: () -> HttpClientEngine = { CIO.create() },
+    val startPolling: Boolean = true
+)
+
+/** Handles to the running application that tests drive directly. */
+class Runtime(
+    val sites: Sites,
+    val poller: NowcastPoller,
+    val states: SiteStates
+)
+
 fun Application.module() {
+    alpacaMet(Dependencies())
+}
+
+fun Application.alpacaMet(dependencies: Dependencies): Runtime {
     val config = environment.config.toAppConfig().getOrElse { throw InvalidConfiguration(it) }
 
-    val devices = Devices(sites = config.sites, verdicts = NoNowcastVerdicts, clock = Clock.systemUTC())
+    val httpClient =
+        HttpClient(dependencies.httpEngine()) {
+            expectSuccess = false
+            install(UserAgent) { agent = config.userAgent }
+            install(HttpTimeout) { requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS }
+        }
+    monitor.subscribe(ApplicationStopped) { httpClient.close() }
+
+    val states = SiteStates()
+    val poller = NowcastPoller(config.sites, NowcastClient(httpClient, config.metNoBaseUrl), states, dependencies.clock)
+    val devices =
+        Devices(
+            sites = config.sites,
+            verdicts = NowcastVerdicts(states, dependencies.clock),
+            clock = dependencies.clock
+        )
     val transactions = ServerTransactions()
 
     configureSerialization()
-    configureMonitoring()
+    configureMonitoring(isReady = poller::allAttempted)
     configureManagementRouting(devices, transactions)
     configureAlpacaRouting(devices, transactions)
+
+    if (dependencies.startPolling) poller.start(this)
+
+    return Runtime(config.sites, poller, states)
 }

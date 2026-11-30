@@ -29,6 +29,7 @@ repositories {
 
 dependencies {
     implementation(libs.bundles.ktor.server)
+    implementation(libs.bundles.ktor.client)
     implementation(libs.bundles.serialization)
     implementation(libs.arrow.core)
     implementation(libs.kotlin.logging)

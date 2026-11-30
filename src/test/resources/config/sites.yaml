@@ -11,3 +11,4 @@ sites:
     latitude: 61.1153
     longitude: 10.4662
     lookAheadMinutes: 45
+    rainThresholdMmPerHour: 0.5

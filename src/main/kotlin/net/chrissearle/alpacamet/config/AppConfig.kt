@@ -30,8 +30,11 @@ data class SafetySettings(
 
 data class AppConfig(
     val userAgent: String,
+    val metNoBaseUrl: String,
     val sites: Sites
 )
+
+const val DEFAULT_MET_NO_BASE_URL = "https://api.met.no"
 
 class InvalidConfiguration(
     errors: NonEmptyList<String>
@@ -46,7 +49,13 @@ fun ApplicationConfig.toAppConfig(): EitherNel<String, AppConfig> =
         Either.zipOrAccumulate(
             requiredString("metno.userAgent", "metno.userAgent").toEitherNel(),
             sites(defaults)
-        ) { userAgent, sites -> AppConfig(userAgent = userAgent, sites = sites) }
+        ) { userAgent, sites ->
+            AppConfig(
+                userAgent = userAgent,
+                metNoBaseUrl = stringOrNull("metno.baseUrl") ?: DEFAULT_MET_NO_BASE_URL,
+                sites = sites
+            )
+        }
     }
 
 private fun ApplicationConfig.sites(defaults: SafetySettings): EitherNel<String, Sites> {
