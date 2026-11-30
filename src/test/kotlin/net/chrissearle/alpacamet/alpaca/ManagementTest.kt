@@ -31,7 +31,9 @@ class ManagementTest :
             }
         }
 
-        test("configureddevices lists a SafetyMonitor per Site, named after the Site, with gaps in numbering allowed") {
+        test(
+            "configureddevices lists both device types per Site, with gaps in numbering allowed"
+        ) {
             appTest {
                 val devices =
                     client
@@ -41,10 +43,18 @@ class ManagementTest :
                         .jsonArray
                         .map { it.jsonObject }
 
-                devices.map { it["DeviceNumber"]!!.jsonPrimitive.int } shouldContainExactly listOf(0, 2)
-                devices.map { it["DeviceType"]!!.jsonPrimitive.content }.toSet() shouldBe setOf("SafetyMonitor")
-                devices.map { it["DeviceName"]!!.jsonPrimitive.content } shouldContainExactly
-                    listOf("alpaca-met-no Home", "alpaca-met-no Cabin")
+                devices.map {
+                    it["DeviceType"]!!.jsonPrimitive.content to it["DeviceNumber"]!!.jsonPrimitive.int
+                } shouldContainExactly
+                    listOf(
+                        "SafetyMonitor" to 0,
+                        "ObservingConditions" to 0,
+                        "SafetyMonitor" to 2,
+                        "ObservingConditions" to 2
+                    )
+                devices.map { it["DeviceName"]!!.jsonPrimitive.content }.toSet() shouldBe
+                    setOf("alpaca-met-no Home", "alpaca-met-no Cabin")
+                devices.map { it["UniqueID"]!!.jsonPrimitive.content }.toSet().size shouldBe 4
             }
         }
 

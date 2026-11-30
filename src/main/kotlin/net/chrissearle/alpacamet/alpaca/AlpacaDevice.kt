@@ -50,6 +50,12 @@ abstract class AlpacaDevice(
         parameters: AlpacaParameters
     ): MemberResult?
 
+    /** PUT members specific to the device type; null when the member is unknown for this type. */
+    protected open fun typePut(
+        member: String,
+        parameters: AlpacaParameters
+    ): MemberResult? = null
+
     fun get(
         member: String,
         parameters: AlpacaParameters
@@ -124,7 +130,7 @@ abstract class AlpacaDevice(
             }
 
             else -> {
-                unknownMember(member)
+                typePut(member, parameters) ?: unknownMember(member)
             }
         }
 

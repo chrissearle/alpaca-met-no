@@ -8,7 +8,8 @@ enum class DeviceType(
     val displayName: String,
     val interfaceVersion: Int
 ) {
-    SafetyMonitor("SafetyMonitor", interfaceVersion = 3);
+    SafetyMonitor("SafetyMonitor", interfaceVersion = 3),
+    ObservingConditions("ObservingConditions", interfaceVersion = 2);
 
     /** The lower-case name used in device URLs, e.g. "safetymonitor". */
     val urlName: String = displayName.lowercase()

@@ -1,5 +1,6 @@
 package net.chrissearle.alpacamet.alpaca
 
+import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.Verdicts
 import net.chrissearle.alpacamet.site.DeviceNumber
 import net.chrissearle.alpacamet.site.Sites
@@ -9,11 +10,17 @@ import java.time.Clock
 class Devices(
     sites: Sites,
     verdicts: Verdicts,
+    states: SiteStates,
     clock: Clock,
     connections: Connections = Connections()
 ) {
     val all: List<AlpacaDevice> =
-        sites.all.map { site -> SafetyMonitorDevice(site, connections, verdicts, clock) }
+        sites.all.flatMap { site ->
+            listOf(
+                SafetyMonitorDevice(site, connections, verdicts, clock),
+                ObservingConditionsDevice(site, connections, states, clock)
+            )
+        }
 
     private val byKey = all.associateBy { it.type to it.site.deviceNumber }
 

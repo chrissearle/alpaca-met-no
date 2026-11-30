@@ -84,7 +84,7 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
             clock = dependencies.clock,
             afterPoll = { site -> verdicts.verdictFor(site) }
         )
-    val devices = Devices(sites = config.sites, verdicts = verdicts, clock = dependencies.clock)
+    val devices = Devices(sites = config.sites, verdicts = verdicts, states = states, clock = dependencies.clock)
     val transactions = ServerTransactions()
 
     configureSerialization()
