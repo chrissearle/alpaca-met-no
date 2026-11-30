@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1.29
 
-FROM eclipse-temurin:25-jdk AS build
+# The build stage runs on the native build platform: the jars it produces are architecture independent,
+# so Gradle never runs under QEMU emulation when building the arm64 image.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 
 WORKDIR /app
 COPY . .
