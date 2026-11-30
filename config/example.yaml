@@ -1,0 +1,24 @@
+# Example alpaca-met-no configuration. Copy it, put in your own Sites and contact details,
+# and point ALPACA_MET_CONFIG at your copy. Only the settings below are needed; the server's
+# built-in defaults (port 11111 and so on) still apply.
+
+metno:
+  # Required by MET Norway's terms of service: identify the app and give a way to contact you.
+  userAgent: "alpaca-met-no/0.1 you@example.com"
+
+safety:                          # defaults for every Site (these are the built-in values)
+  lookAheadMinutes: 30
+  rainThresholdMmPerHour: 0.0    # Unsafe when the rain rate is ABOVE this
+  dryPeriodMinutes: 15
+  staleAfterMinutes: 15
+
+sites:
+  - deviceNumber: 0
+    name: Home
+    latitude: 59.9139
+    longitude: 10.7522
+  - deviceNumber: 1
+    name: Mountain cabin
+    latitude: 61.1153
+    longitude: 10.4662
+    lookAheadMinutes: 45         # any safety setting can be overridden per Site

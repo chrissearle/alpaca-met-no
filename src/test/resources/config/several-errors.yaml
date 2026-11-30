@@ -1,0 +1,2 @@
+sites:
+  - { deviceNumber: -3, name: Home, latitude: 95.0, longitude: 10.7 }

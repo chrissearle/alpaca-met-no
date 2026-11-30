@@ -1,0 +1,5 @@
+metno:
+  userAgent: "test"
+sites:
+  - { deviceNumber: 0, name: Home, latitude: 59.9, longitude: 10.7 }
+  - { deviceNumber: 0, name: Cabin, latitude: 61.1, longitude: 10.4 }

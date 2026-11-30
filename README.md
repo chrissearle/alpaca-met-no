@@ -60,9 +60,9 @@ Images are published to the GitHub Container Registry for `amd64` and `arm64`, s
 docker run -d --name alpaca-met-no \
   -p 11111:11111 \
   -p 32227:32227/udp \
-  -v "$PWD/application.yaml:/config/application.yaml:ro" \
-  ghcr.io/chrissearle/alpaca-met-no:latest \
-  /opt/app/bin/alpaca-met-no -config=/config/application.yaml
+  -v "$PWD/alpaca-met-no.yaml:/config/alpaca-met-no.yaml:ro" \
+  -e ALPACA_MET_CONFIG=/config/alpaca-met-no.yaml \
+  ghcr.io/chrissearle/alpaca-met-no:latest
 ```
 
 - **11111/tcp**: the Alpaca API and setup pages (the conventional Alpaca port).
@@ -70,13 +70,9 @@ docker run -d --name alpaca-met-no \
 
 ### Configuration
 
-All configuration is in one YAML file:
+Your settings go in one YAML file, named by the `ALPACA_MET_CONFIG` environment variable. It is merged over the server's built-in configuration, so it only needs what's yours. [`config/example.yaml`](config/example.yaml) is a complete starting point:
 
 ```yaml
-ktor:
-  deployment:
-    port: 11111
-
 metno:
   # Required by MET Norway's terms of service: identify the app and give a way to contact you.
   userAgent: "alpaca-met-no/1.0 you@example.com"
@@ -85,7 +81,7 @@ alpaca:
   discovery:
     enabled: true            # set false when running in Kubernetes (see below)
 
-safety:                      # defaults for every Site
+safety:                      # defaults for every Site (these are the built-in values)
   lookAheadMinutes: 30
   rainThresholdMmPerHour: 0.0   # Unsafe when the rain rate is ABOVE this
   dryPeriodMinutes: 15
@@ -106,7 +102,9 @@ sites:
 Notes:
 
 - Coordinates are rounded to 4 decimal places (about 10 m) before they are sent to met.no, as MET Norway's terms require.
-- The server refuses to start if two Sites share a device number or a coordinate is out of range.
+- `safety` can be left out entirely; the values shown are the defaults.
+- The server listens on port 11111. Set the `PORT` environment variable to change it.
+- The server refuses to start if the config is invalid: no Sites, a missing User-Agent, two Sites sharing a device number, a negative device number, a blank name, or a coordinate out of range. It lists every problem at once.
 - A Site outside the Nowcast area isn't rejected at startup, because only met.no can tell. That Site simply reports Unsafe, and the setup page shows why.
 
 ### Kubernetes
@@ -145,6 +143,8 @@ Requires JDK 25.
 ```bash
 ./gradlew check        # tests, detekt and kotlinter
 ./gradlew installDist  # build/install/alpaca-met-no/bin/alpaca-met-no
+
+ALPACA_MET_CONFIG=config/example.yaml ./gradlew run   # run locally with the example Sites
 ```
 
 The tests replay recorded Nowcast responses, so they never call met.no.

@@ -1,0 +1,13 @@
+metno:
+  userAgent: "alpaca-met-no-test/1.0 test@example.com"
+
+sites:
+  - deviceNumber: 0
+    name: Home
+    latitude: 59.91394
+    longitude: 10.75224
+  - deviceNumber: 2
+    name: Cabin
+    latitude: 61.1153
+    longitude: 10.4662
+    lookAheadMinutes: 45
