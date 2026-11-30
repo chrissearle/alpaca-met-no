@@ -9,6 +9,15 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
+/** Why a Site is Unsafe. */
+enum class UnsafeCause {
+    NoNowcast,
+    StaleNowcast,
+    RadarCoverage,
+    Rain,
+    DryPeriod
+}
+
 /** The Safe-or-Unsafe answer currently held for a Site, shared by every N.I.N.A. Install connected to it. */
 sealed interface Verdict {
     val reason: String
@@ -18,6 +27,7 @@ sealed interface Verdict {
     ) : Verdict
 
     data class Unsafe(
+        val cause: UnsafeCause,
         override val reason: String
     ) : Verdict
 }
@@ -31,12 +41,14 @@ fun interface Verdicts {
 private val STEP_LENGTH: Duration = Duration.ofMinutes(5)
 
 /**
- * The Verdict for a Site from what is known about it. Pure: everything it depends on is passed in.
+ * The Verdict for a Site from what is known about it. Pure: everything it depends on is passed in. In order:
  *
- * Fail Closed comes first - no Nowcast, Radar Coverage not ok, or a Nowcast older than the staleness limit is Unsafe.
- * Otherwise any step from the one covering [now] up to now + Look-ahead Window with rain above the threshold is Unsafe.
- * A failed poll does not by itself make a Site Unsafe: the last good Nowcast stands until it is stale, so one bad poll
- * doesn't open and close the roof.
+ * 1. Fail Closed - no Nowcast, a Nowcast older than the staleness limit, or Radar Coverage not ok is Unsafe.
+ *    A failed poll does not by itself make a Site Unsafe: the last good Nowcast stands until it is stale,
+ *    so one bad poll doesn't open and close the roof.
+ * 2. Rain - any step from the one covering [now] up to now + Look-ahead Window with rain above the threshold is Unsafe.
+ * 3. Dry Period - once rain has been seen in the window, Unsafe until a whole Dry Period has passed since it was last
+ *    seen. With no memory of rain (e.g. just started) there is nothing to wait out.
  */
 fun evaluate(
     settings: SafetySettings,
@@ -49,22 +61,26 @@ fun evaluate(
 
     return when {
         nowcast == null || lastSuccessAt == null -> {
-            Verdict.Unsafe(state.lastFailure?.let { "No Nowcast received yet: $it" } ?: "No Nowcast received yet")
+            Verdict.Unsafe(
+                UnsafeCause.NoNowcast,
+                state.lastFailure?.let { "No Nowcast received yet: $it" } ?: "No Nowcast received yet"
+            )
         }
 
         Duration.between(lastSuccessAt, now) > staleAfter -> {
             Verdict.Unsafe(
+                UnsafeCause.StaleNowcast,
                 "Nowcast is stale: last successful poll at $lastSuccessAt" +
                     state.lastFailure?.let { " ($it)" }.orEmpty()
             )
         }
 
         !nowcast.radarCoverage.isOk -> {
-            Verdict.Unsafe("Radar Coverage is '${nowcast.radarCoverage.value}'")
+            Verdict.Unsafe(UnsafeCause.RadarCoverage, "Radar Coverage is '${nowcast.radarCoverage.value}'")
         }
 
         else -> {
-            rainVerdict(settings, nowcast, now)
+            rainVerdict(settings, nowcast, state.rainLastSeenAt, now)
         }
     }
 }
@@ -72,6 +88,7 @@ fun evaluate(
 private fun rainVerdict(
     settings: SafetySettings,
     nowcast: Nowcast,
+    rainLastSeenAt: Instant?,
     now: Instant
 ): Verdict {
     val windowEnd = now.plus(Duration.ofMinutes(settings.lookAheadMinutes.toLong()))
@@ -81,20 +98,49 @@ private fun rainVerdict(
                 step.time <= windowEnd &&
                 step.precipitationRate > settings.rainThresholdMmPerHour
         }
+    val dryFrom = rainLastSeenAt?.plus(Duration.ofMinutes(settings.dryPeriodMinutes.toLong()))
 
-    return if (rain != null) {
-        Verdict.Unsafe("Rain of ${rain.precipitationRate} mm/h expected at ${rain.time}, within the Look-ahead Window")
-    } else {
-        Verdict.Safe(
-            "No rain above ${settings.rainThresholdMmPerHour} mm/h in the next ${settings.lookAheadMinutes} minutes"
-        )
+    return when {
+        rain != null -> {
+            Verdict.Unsafe(
+                UnsafeCause.Rain,
+                "Rain of ${rain.precipitationRate} mm/h expected at ${rain.time}, within the Look-ahead Window"
+            )
+        }
+
+        dryFrom != null && now < dryFrom -> {
+            Verdict.Unsafe(
+                UnsafeCause.DryPeriod,
+                "Waiting out the Dry Period: rain last seen at $rainLastSeenAt; Safe from $dryFrom if it stays dry"
+            )
+        }
+
+        else -> {
+            Verdict.Safe(
+                "No rain above ${settings.rainThresholdMmPerHour} mm/h in the next ${settings.lookAheadMinutes} minutes"
+            )
+        }
     }
 }
 
-/** Verdicts from the polled Nowcast held for each Site. */
+/**
+ * Verdicts from the polled Nowcast held for each Site. Every evaluation is also an observation: when it finds rain in
+ * the Look-ahead Window, the Site's rain-last-seen time moves to now, which is what the Dry Period counts from.
+ */
 class NowcastVerdicts(
     private val states: SiteStates,
     private val clock: Clock
 ) : Verdicts {
-    override fun verdictFor(site: Site): Verdict = evaluate(site.safety, states[site.deviceNumber], Instant.now(clock))
+    override fun verdictFor(site: Site): Verdict {
+        val now = Instant.now(clock)
+        val verdict = evaluate(site.safety, states[site.deviceNumber], now)
+
+        if (verdict is Verdict.Unsafe && verdict.cause == UnsafeCause.Rain) {
+            states.update(site.deviceNumber) { state ->
+                state.copy(rainLastSeenAt = maxOf(state.rainLastSeenAt ?: now, now))
+            }
+        }
+
+        return verdict
+    }
 }

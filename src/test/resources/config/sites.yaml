@@ -12,3 +12,4 @@ sites:
     longitude: 10.4662
     lookAheadMinutes: 45
     rainThresholdMmPerHour: 0.5
+    dryPeriodMinutes: 5

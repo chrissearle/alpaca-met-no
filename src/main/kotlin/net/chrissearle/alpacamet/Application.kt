@@ -19,6 +19,7 @@ import net.chrissearle.alpacamet.nowcast.NowcastClient
 import net.chrissearle.alpacamet.nowcast.NowcastPoller
 import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.NowcastVerdicts
+import net.chrissearle.alpacamet.safety.Verdicts
 import net.chrissearle.alpacamet.site.Sites
 import java.time.Clock
 
@@ -54,7 +55,8 @@ class Dependencies(
 class Runtime(
     val sites: Sites,
     val poller: NowcastPoller,
-    val states: SiteStates
+    val states: SiteStates,
+    val verdicts: Verdicts
 )
 
 fun Application.module() {
@@ -73,13 +75,16 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
     monitor.subscribe(ApplicationStopped) { httpClient.close() }
 
     val states = SiteStates()
-    val poller = NowcastPoller(config.sites, NowcastClient(httpClient, config.metNoBaseUrl), states, dependencies.clock)
-    val devices =
-        Devices(
+    val verdicts = NowcastVerdicts(states, dependencies.clock)
+    val poller =
+        NowcastPoller(
             sites = config.sites,
-            verdicts = NowcastVerdicts(states, dependencies.clock),
-            clock = dependencies.clock
+            client = NowcastClient(httpClient, config.metNoBaseUrl),
+            states = states,
+            clock = dependencies.clock,
+            afterPoll = { site -> verdicts.verdictFor(site) }
         )
+    val devices = Devices(sites = config.sites, verdicts = verdicts, clock = dependencies.clock)
     val transactions = ServerTransactions()
 
     configureSerialization()
@@ -89,5 +94,5 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
 
     if (dependencies.startPolling) poller.start(this)
 
-    return Runtime(config.sites, poller, states)
+    return Runtime(config.sites, poller, states, verdicts)
 }

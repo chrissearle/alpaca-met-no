@@ -12,7 +12,9 @@ data class SiteState(
     val lastSuccessAt: Instant? = null,
     val lastModified: String? = null,
     val lastFailure: String? = null,
-    val consecutiveFailures: Int = 0
+    val consecutiveFailures: Int = 0,
+    /** The last time rain was seen within the Look-ahead Window; the Dry Period counts from here. */
+    val rainLastSeenAt: Instant? = null
 )
 
 class SiteStates {

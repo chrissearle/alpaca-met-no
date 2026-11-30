@@ -21,7 +21,9 @@ class NowcastPoller(
     private val sites: Sites,
     private val client: NowcastClient,
     private val states: SiteStates,
-    private val clock: Clock
+    private val clock: Clock,
+    /** Called after each poll, so the Site is observed even when no N.I.N.A. Install is asking. */
+    private val afterPoll: (Site) -> Unit = {}
 ) {
     /** Starts one poll loop per Site in [scope]; each next poll is scheduled from met.no's Expires header. */
     fun start(scope: CoroutineScope) {
@@ -82,6 +84,8 @@ class NowcastPoller(
                     }
                 )
             }
+
+        afterPoll(site)
 
         result.onLeft { reason ->
             logger.warn {

@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import net.chrissearle.alpacamet.safety.Verdict
 import java.net.SocketTimeoutException
 import java.time.Clock
 import java.time.Instant
@@ -115,6 +116,17 @@ class AppTestContext(
     suspend fun pollAll(handler: MetNoHandler) {
         metNo.handler = handler
         pollAll()
+    }
+
+    /** The Site's current Verdict, including its reason (which the setup pages will show). */
+    suspend fun verdict(deviceNumber: Int = 0): Verdict {
+        builder.startApplication()
+        return runtime().verdicts.verdictFor(runtime().sites.all.first { it.deviceNumber.value == deviceNumber })
+    }
+
+    /** Moves the clock to [time] (HH:mm on the fixture's day, UTC). */
+    fun at(time: String) {
+        clock.instant = Instant.parse("2026-11-30T$time:00Z")
     }
 
     /** Polls one Site with [handler] answering, and returns how long the poller would wait before the next poll. */
