@@ -149,7 +149,16 @@ Requires JDK 25.
 
 The tests replay recorded Nowcast responses, so they never call met.no.
 
-Alpaca compliance is checked by hand with ASCOM's cross-platform [ConformU](https://github.com/ASCOMInitiative/ConformU) tool against a running server.
+### Checking Alpaca compliance with ConformU
+
+[ConformU](https://github.com/ASCOMInitiative/ConformU) is ASCOM's cross-platform conformance checker for Windows, macOS and Linux. It tells you whether a device behaves the way Alpaca clients such as N.I.N.A. expect. It isn't run in CI. Run it by hand against a running server before a release, or after changing anything in the Alpaca API.
+
+1. Start the server with a config containing at least one Site (`./gradlew run`, or the container).
+2. Open ConformU and choose the device. Either let it discover the server, or enter the host, port `11111`, device type and the Site's device number by hand.
+3. Run the conformance check for **SafetyMonitor**, then again for **ObservingConditions**, on the same device number.
+4. Fix any errors it reports. Issues and information messages are worth reading too. For example, ObservingConditions properties the Nowcast doesn't provide are *expected* to be reported as not implemented.
+
+ConformU also has a command-line mode, useful on a headless Linux box; `conformu --help` lists the options.
 
 ## Credits
 
