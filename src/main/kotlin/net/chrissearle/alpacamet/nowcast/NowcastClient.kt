@@ -4,46 +4,17 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.parameter
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import net.chrissearle.alpacamet.metno.MetNoFetch
+import net.chrissearle.alpacamet.metno.fetchMetNo
 import net.chrissearle.alpacamet.site.Site
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.Instant
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 private const val NOWCAST_PATH = "/weatherapi/nowcast/2.0/complete"
-private const val COORDINATE_DECIMALS = 4
 
-/** What one Nowcast request produced. */
-sealed interface NowcastFetch {
-    val expires: Instant?
-
-    data class Fetched(
-        val nowcast: Nowcast,
-        val lastModified: String?,
-        override val expires: Instant?
-    ) : NowcastFetch
-
-    /** HTTP 304: the Nowcast we already hold is still current. */
-    data class NotModified(
-        override val expires: Instant?
-    ) : NowcastFetch
-}
-
-/**
- * Fetches MET Norway's Nowcast for a Site. Follows met.no's terms: the configured User-Agent is set on the
- * HTTP client, coordinates are rounded to 4 decimals, and If-Modified-Since is sent when we hold a Last-Modified.
- */
+/** Fetches MET Norway's Nowcast for a Site (see [fetchMetNo] for how met.no's terms are followed). */
 class NowcastClient(
     private val httpClient: HttpClient,
     private val baseUrl: String
@@ -53,38 +24,8 @@ class NowcastClient(
     suspend fun fetch(
         site: Site,
         lastModified: String?
-    ): Either<String, NowcastFetch> =
-        either {
-            // Either.catch rethrows CancellationException, so stopping the poller still works.
-            val response =
-                Either
-                    .catch {
-                        httpClient.get(baseUrl.trimEnd('/') + NOWCAST_PATH) {
-                            parameter("lat", site.latitude.toCoordinate())
-                            parameter("lon", site.longitude.toCoordinate())
-                            lastModified?.let { header(HttpHeaders.IfModifiedSince, it) }
-                        }
-                    }.mapLeft { "request to met.no failed: ${it::class.simpleName}: ${it.message}" }
-                    .bind()
-
-            when (response.status) {
-                HttpStatusCode.NotModified -> {
-                    NowcastFetch.NotModified(response.expires())
-                }
-
-                HttpStatusCode.OK -> {
-                    NowcastFetch.Fetched(
-                        nowcast = parse(response.bodyAsText()).bind(),
-                        lastModified = response.headers[HttpHeaders.LastModified],
-                        expires = response.expires()
-                    )
-                }
-
-                else -> {
-                    raise("met.no answered HTTP ${response.status.value}")
-                }
-            }
-        }
+    ): Either<String, MetNoFetch<Nowcast>> =
+        httpClient.fetchMetNo(baseUrl.trimEnd('/') + NOWCAST_PATH, site, lastModified, ::parse)
 
     private fun parse(body: String): Either<String, Nowcast> =
         either {
@@ -117,19 +58,6 @@ private fun NowcastDocument.toNowcast(): Nowcast =
                     )
                 }.sortedBy { it.time }
     )
-
-/** Rounds to the 4 decimals MET Norway's terms allow, without trailing zeros. */
-internal fun Double.toCoordinate(): String =
-    BigDecimal
-        .valueOf(this)
-        .setScale(COORDINATE_DECIMALS, RoundingMode.HALF_UP)
-        .stripTrailingZeros()
-        .toPlainString()
-
-private fun HttpResponse.expires(): Instant? =
-    headers[HttpHeaders.Expires]?.let {
-        runCatching { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }.getOrNull()
-    }
 
 @Serializable
 private data class NowcastDocument(

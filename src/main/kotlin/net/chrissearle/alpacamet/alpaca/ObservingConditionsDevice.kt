@@ -11,6 +11,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import net.chrissearle.alpacamet.forecast.ForecastStates
+import net.chrissearle.alpacamet.forecast.Locationforecast
 import net.chrissearle.alpacamet.nowcast.Nowcast
 import net.chrissearle.alpacamet.nowcast.NowcastStep
 import net.chrissearle.alpacamet.nowcast.SiteStates
@@ -57,7 +59,13 @@ private enum class Sensor(
 }
 
 private val NOT_PROVIDED =
-    listOf("CloudCover", "Pressure", "SkyBrightness", "SkyQuality", "SkyTemperature", "StarFWHM")
+    listOf("Pressure", "SkyBrightness", "SkyQuality", "SkyTemperature", "StarFWHM")
+
+/** The one value taken from the Locationforecast, because the Nowcast doesn't provide it. */
+private const val CLOUD_COVER = "CloudCover"
+
+/** The model updates about hourly, so two hours tolerates one missed update. Fixed by design, not a setting. */
+private val FORECAST_STALE_AFTER: Duration = Duration.ofHours(2)
 
 /**
  * What the current Nowcast says now. Temperature, humidity and wind come from the first step, the only one where
@@ -73,10 +81,13 @@ class ObservingConditionsDevice(
     site: Site,
     connections: Connections,
     private val states: SiteStates,
+    private val forecasts: ForecastStates,
     private val clock: Clock
 ) : AlpacaDevice(DeviceType.ObservingConditions, site, connections) {
     override val description: String
-        get() = "Weather at ${site.name} from the MET Norway radar Nowcast. $CREDIT."
+        get() =
+            "Weather at ${site.name} from the MET Norway radar Nowcast, with cloud cover from the Locationforecast. " +
+                "$CREDIT."
 
     override fun typeGet(
         member: String,
@@ -84,13 +95,39 @@ class ObservingConditionsDevice(
     ): MemberResult? {
         val sensor = Sensor.entries.firstOrNull { it.member == member }
         return when {
-            sensor != null -> requireConnected(parameters, member) { read(sensor) }
-            member in NOT_PROVIDED.map { it.lowercase() } -> notImplemented(member).left()
-            member == "averageperiod" -> requireConnected(parameters, member) { JsonPrimitive(0.0).right() }
-            member == "timesincelastupdate" -> requireConnected(parameters, member) { timeSinceLastUpdate(parameters) }
-            member == "sensordescription" -> requireConnected(parameters, member) { sensorDescription(parameters) }
-            member == "devicestate" -> requireConnected(parameters, member) { deviceState() }
-            else -> null
+            sensor != null -> {
+                requireConnected(parameters, member) { read(sensor) }
+            }
+
+            member == CLOUD_COVER.lowercase() -> {
+                requireConnected(parameters, member) {
+                    cloudCover().flatMapValue { JsonPrimitive(it).right() }
+                }
+            }
+
+            member in NOT_PROVIDED.map { it.lowercase() } -> {
+                notImplemented(member).left()
+            }
+
+            member == "averageperiod" -> {
+                requireConnected(parameters, member) { JsonPrimitive(0.0).right() }
+            }
+
+            member == "timesincelastupdate" -> {
+                requireConnected(parameters, member) { timeSinceLastUpdate(parameters) }
+            }
+
+            member == "sensordescription" -> {
+                requireConnected(parameters, member) { sensorDescription(parameters) }
+            }
+
+            member == "devicestate" -> {
+                requireConnected(parameters, member) { deviceState() }
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -122,6 +159,36 @@ class ObservingConditionsDevice(
             )
         }
 
+    /** A Locationforecast that is present and fresh enough to use. Its problems never affect any other value. */
+    private fun forecast(): Either<AlpacaFailure.DeviceError, Locationforecast> =
+        either {
+            val state = forecasts[site.deviceNumber]
+            val forecast =
+                ensureNotNull(state.forecast) {
+                    invalidOperation("No Locationforecast received yet" + state.lastFailure?.let { ": $it" }.orEmpty())
+                }
+            val lastSuccessAt =
+                ensureNotNull(state.lastSuccessAt) { invalidOperation("No Locationforecast received yet") }
+            ensure(Duration.between(lastSuccessAt, Instant.now(clock)) <= FORECAST_STALE_AFTER) {
+                invalidOperation("Locationforecast is stale: last successful poll at $lastSuccessAt")
+            }
+            forecast
+        }
+
+    /** Cloud cover (%) from the hourly Locationforecast step covering now. */
+    private fun cloudCover(): Either<AlpacaFailure.DeviceError, Double> =
+        forecast().flatMap { forecast ->
+            either {
+                val step =
+                    ensureNotNull(
+                        forecast.stepAt(Instant.now(clock))
+                    ) { invalidOperation("The Locationforecast has no step covering now") }
+                ensureNotNull(
+                    step.cloudAreaFraction
+                ) { invalidOperation("The current Locationforecast step has no cloud cover") }
+            }
+        }
+
     private fun read(sensor: Sensor): MemberResult =
         readings().flatMapValue { readings ->
             sensor.read(readings)?.let { JsonPrimitive(it).right() }
@@ -135,27 +202,51 @@ class ObservingConditionsDevice(
         }
 
     /**
-     * Seconds since MET Norway updated the Nowcast. An empty sensor name means "any sensor";
-     * a sensor we don't provide is NotImplemented.
+     * Seconds since MET Norway updated the source of a sensor: the Locationforecast for cloud cover, the Nowcast for
+     * everything else. An empty sensor name means "any sensor": the most recently updated source. A sensor we don't
+     * provide is NotImplemented.
      */
     private fun timeSinceLastUpdate(parameters: AlpacaParameters): MemberResult =
         sensorName(parameters).flatMap { name ->
-            if (name.isNotEmpty() && Sensor.byName(name) == null) {
-                notImplemented("TimeSinceLastUpdate($name)").left()
-            } else {
-                readings().flatMapValue { readings ->
-                    val age = Duration.between(readings.nowcast.updatedAt, Instant.now(clock))
-                    JsonPrimitive(age.toMillis() / MILLIS).right()
+            val nowcastUpdated = readings().map { it.nowcast.updatedAt }
+            val forecastUpdated = forecast().map { it.updatedAt }
+            val updated =
+                when {
+                    name.equals(CLOUD_COVER, ignoreCase = true) -> {
+                        forecastUpdated
+                    }
+
+                    name.isEmpty() -> {
+                        listOfNotNull(nowcastUpdated.getOrNull(), forecastUpdated.getOrNull()).maxOrNull()?.right()
+                            ?: nowcastUpdated
+                    }
+
+                    Sensor.byName(name) != null -> {
+                        nowcastUpdated
+                    }
+
+                    else -> {
+                        return@flatMap notImplemented("TimeSinceLastUpdate($name)").left()
+                    }
                 }
-            }
+            updated.flatMapValue { JsonPrimitive(Duration.between(it, Instant.now(clock)).toMillis() / MILLIS).right() }
         }
 
     private fun sensorDescription(parameters: AlpacaParameters): MemberResult =
         sensorName(parameters).flatMap { name ->
             val sensor = Sensor.byName(name)
             when {
-                sensor == null -> notImplemented("SensorDescription($name)").left()
-                else -> "MET Norway Nowcast ${sensor.ascomName} for ${site.name}. $CREDIT".json().right()
+                name.equals(CLOUD_COVER, ignoreCase = true) -> {
+                    "MET Norway Locationforecast cloud cover for ${site.name}, hourly. $CREDIT".json().right()
+                }
+
+                sensor == null -> {
+                    notImplemented("SensorDescription($name)").left()
+                }
+
+                else -> {
+                    "MET Norway Nowcast ${sensor.ascomName} for ${site.name}. $CREDIT".json().right()
+                }
             }
         }
 
@@ -163,7 +254,10 @@ class ObservingConditionsDevice(
     private fun sensorName(parameters: AlpacaParameters): Either<AlpacaFailure, String> {
         val name = parameters["SensorName"]?.trim().orEmpty()
         val known =
-            name.isEmpty() || Sensor.byName(name) != null || NOT_PROVIDED.any { it.equals(name, ignoreCase = true) }
+            name.isEmpty() ||
+                Sensor.byName(name) != null ||
+                name.equals(CLOUD_COVER, ignoreCase = true) ||
+                NOT_PROVIDED.any { it.equals(name, ignoreCase = true) }
         return if (known) name.right() else invalidValue("Unknown sensor '$name'").left()
     }
 
@@ -185,10 +279,11 @@ class ObservingConditionsDevice(
                         sensor.read(readings)?.let { sensor.ascomName to JsonPrimitive(it) }
                     }
                 }.orEmpty()
+        val cloudState = cloudCover().getOrNull()?.let { CLOUD_COVER to JsonPrimitive(it) }
         val timeStamp = "TimeStamp" to JsonPrimitive(Instant.now(clock).toString())
 
         return JsonArray(
-            (sensorStates + timeStamp).map { (name, value) ->
+            (sensorStates + listOfNotNull(cloudState) + timeStamp).map { (name, value) ->
                 buildJsonObject {
                     put("Name", name)
                     put("Value", value)

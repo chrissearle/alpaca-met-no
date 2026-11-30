@@ -1,5 +1,6 @@
 package net.chrissearle.alpacamet.alpaca
 
+import net.chrissearle.alpacamet.forecast.ForecastStates
 import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.Verdicts
 import net.chrissearle.alpacamet.site.DeviceNumber
@@ -11,6 +12,7 @@ class Devices(
     sites: Sites,
     verdicts: Verdicts,
     states: SiteStates,
+    forecasts: ForecastStates,
     clock: Clock,
     connections: Connections = Connections()
 ) {
@@ -18,7 +20,7 @@ class Devices(
         sites.all.flatMap { site ->
             listOf(
                 SafetyMonitorDevice(site, connections, verdicts, clock),
-                ObservingConditionsDevice(site, connections, states, clock)
+                ObservingConditionsDevice(site, connections, states, forecasts, clock)
             )
         }
 

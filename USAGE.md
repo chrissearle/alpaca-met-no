@@ -80,10 +80,13 @@ In the same profile, open **Equipment → Weather** and add the **ObservingCondi
 | Dew point | °C | Calculated from temperature and humidity |
 | Wind speed and gust | m/s | The Nowcast's current analysis |
 | Wind direction | degrees (from) | The Nowcast's current analysis |
+| Cloud cover | % | MET Norway's hourly **Locationforecast**, for the hour covering now |
 
-Cloud cover, pressure, sky brightness, sky quality, sky temperature and star FWHM aren't in the Nowcast. They are reported as *not implemented* and N.I.N.A. leaves them blank.
+The Nowcast has no cloud cover, so that value comes from the Locationforecast, a weather model updated about hourly. It is **for information only and never affects Safe or Unsafe**. Use it in your own sequence conditions if you like ([step 8](#8-using-it-in-a-sequence)). It changes on the hour, not gradually.
 
-The values are instantaneous, not averaged, and update every few minutes as the server fetches a new Nowcast.
+Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't available. They are reported as *not implemented* and N.I.N.A. leaves them blank.
+
+The values are instantaneous, not averaged. The Nowcast values update every few minutes; cloud cover updates when the Locationforecast does, roughly hourly.
 
 ---
 
@@ -179,6 +182,7 @@ To apply your own threshold (for example, to tolerate drizzle), use the Weather 
 
 **The Weather panel shows errors instead of values**
 - The server has no fresh Nowcast for the Site (same reasons as *always Unsafe*). Rain rate alone erroring means Radar Coverage is unavailable; the other values still work.
+- Cloud cover alone erroring means the server has no Locationforecast from the last 2 hours. The Site page's *Cloud cover* section shows the last error. This never affects Safe or Unsafe.
 
 **It says Safe but it's raining**
 - The Nowcast is a radar estimate and can miss light or very local showers. Don't make alpaca-met-no your only protection for valuable equipment; a physical rain sensor is a good companion.

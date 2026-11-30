@@ -144,10 +144,7 @@ jobs:
         run: ./gradlew installDist
 
       - name: Start stub met.no
-        run: |
-          mkdir -p build/metno-stub/weatherapi/nowcast/2.0
-          cp src/test/resources/nowcast/dry.json build/metno-stub/weatherapi/nowcast/2.0/complete
-          nohup python3 -m http.server 8099 --bind 127.0.0.1 --directory build/metno-stub > build/metno-stub.log 2>&1 &
+        run: ci/metno-stub.sh build/metno-stub 8099
 
       - name: Start alpaca-met-no
         run: |

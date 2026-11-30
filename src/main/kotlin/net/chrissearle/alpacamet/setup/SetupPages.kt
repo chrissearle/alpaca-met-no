@@ -28,6 +28,7 @@ import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.unsafe
 import net.chrissearle.alpacamet.alpaca.DeviceType
+import net.chrissearle.alpacamet.forecast.ForecastStates
 import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.Verdict
 import net.chrissearle.alpacamet.safety.Verdicts
@@ -55,9 +56,10 @@ fun Application.configureSetupPages(
     sites: Sites,
     verdicts: Verdicts,
     states: SiteStates,
+    forecasts: ForecastStates,
     clock: Clock
 ) {
-    fun view(site: Site) = SiteView(site, verdicts.verdictFor(site), states, Instant.now(clock))
+    fun view(site: Site) = SiteView(site, verdicts.verdictFor(site), states, forecasts, Instant.now(clock))
 
     routing {
         get("/setup") {
@@ -89,9 +91,14 @@ private class SiteView(
     val site: Site,
     val verdict: Verdict,
     states: SiteStates,
+    forecasts: ForecastStates,
     val now: Instant
 ) {
     private val state = states[site.deviceNumber]
+    private val forecastState = forecasts[site.deviceNumber]
+    val cloudCover: Double? = forecastState.forecast?.stepAt(now)?.cloudAreaFraction
+    val forecastUpdatedAt: Instant? = forecastState.forecast?.updatedAt?.truncatedTo(ChronoUnit.SECONDS)
+    val forecastFailure: String? = forecastState.lastFailure
     val updatedAt: Instant? = state.nowcast?.updatedAt?.truncatedTo(ChronoUnit.SECONDS)
     val lastSuccessAt: Instant? = state.lastSuccessAt?.truncatedTo(ChronoUnit.SECONDS)
     val radarCoverage: String = state.nowcast?.radarCoverage?.value ?: "unknown"
@@ -175,6 +182,20 @@ private fun FlowContent.siteDetails(view: SiteView) {
             row("Rain threshold", "above ${settings.rainThresholdMmPerHour} mm/h")
             row("Dry Period", "${settings.dryPeriodMinutes} minutes")
             row("Stale after", "${settings.staleAfterMinutes} minutes")
+        }
+    }
+    section {
+        h2 { +"Cloud cover" }
+        p { +"Information only, from MET Norway's hourly Locationforecast. It never affects Safe or Unsafe." }
+        table {
+            tbody {
+                row("Cloud cover now", view.cloudCover?.let { "$it %" } ?: "not available")
+                row(
+                    "Locationforecast updated",
+                    view.forecastUpdatedAt?.let { "$it (${age(it, view.now)} ago)" } ?: "no Locationforecast yet"
+                )
+                view.forecastFailure?.let { row("Last Locationforecast failure", it) }
+            }
         }
     }
     p { a("/setup") { +"All Sites" } }

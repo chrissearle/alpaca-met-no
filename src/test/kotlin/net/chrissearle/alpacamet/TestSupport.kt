@@ -60,22 +60,43 @@ class MutableClock(
 
 typealias MetNoHandler = suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
 
-/** A stand-in for api.met.no: answers with whatever the test sets, and records every request it gets. */
+/**
+ * A stand-in for api.met.no: answers each product with whatever the test sets, and records every request it gets.
+ * [handler] answers the Nowcast, [forecastHandler] the Locationforecast.
+ */
 class FakeMetNo {
     val requests = mutableListOf<HttpRequestData>()
 
+    val nowcastRequests get() = requests.filter { "/nowcast/" in it.url.encodedPath }
+
+    val forecastRequests get() = requests.filter { "/locationforecast/" in it.url.encodedPath }
+
     var handler: MetNoHandler = fixture("dry.json")
+
+    var forecastHandler: MetNoHandler = forecastFixture("overcast.json")
 
     val engine =
         MockEngine { request ->
             requests += request
-            handler(request)
+            if ("/locationforecast/" in request.url.encodedPath) forecastHandler(request) else handler(request)
         }
 
     fun fixture(
         name: String,
         lastModified: Instant? = null,
         expires: Instant? = null
+    ): MetNoHandler = recorded("/nowcast/$name", lastModified, expires)
+
+    fun forecastFixture(
+        name: String,
+        lastModified: Instant? = null,
+        expires: Instant? = null
+    ): MetNoHandler = recorded("/locationforecast/$name", lastModified, expires)
+
+    private fun recorded(
+        path: String,
+        lastModified: Instant?,
+        expires: Instant?
     ): MetNoHandler =
         {
             val headers =
@@ -84,7 +105,7 @@ class FakeMetNo {
                     lastModified?.let { time -> HttpHeaders.LastModified to listOf(time.httpDate()) },
                     expires?.let { time -> HttpHeaders.Expires to listOf(time.httpDate()) }
                 )
-            respond(loadFixture("/nowcast/$name"), HttpStatusCode.OK, headersOf(*headers.toTypedArray()))
+            respond(loadFixture(path), HttpStatusCode.OK, headersOf(*headers.toTypedArray()))
         }
 
     fun status(code: HttpStatusCode): MetNoHandler = { respond("", code) }
@@ -109,10 +130,34 @@ class AppTestContext(
 
     suspend fun startApplication() = builder.startApplication()
 
-    /** Runs one poll cycle for every Site against the fake met.no. */
+    /** Runs one poll cycle of both MET Norway products for every Site against the fake met.no. */
     suspend fun pollAll() {
         builder.startApplication()
         runtime().poller.pollAll()
+        runtime().forecastPoller.pollAll()
+    }
+
+    /** Runs one Nowcast poll cycle only. */
+    suspend fun pollNowcasts() {
+        builder.startApplication()
+        runtime().poller.pollAll()
+    }
+
+    /** Polls one Site's Locationforecast and returns how long the poller would wait before the next poll. */
+    suspend fun pollForecastSite(
+        handler: MetNoHandler,
+        deviceNumber: Int = 0
+    ): Duration {
+        metNo.forecastHandler = handler
+        builder.startApplication()
+        return runtime().forecastPoller.poll(runtime().sites.all.first { it.deviceNumber.value == deviceNumber })
+    }
+
+    /** Runs one Locationforecast poll cycle only, with [handler] answering. */
+    suspend fun pollForecasts(handler: MetNoHandler) {
+        metNo.forecastHandler = handler
+        builder.startApplication()
+        runtime().forecastPoller.pollAll()
     }
 
     suspend fun pollAll(handler: MetNoHandler) {

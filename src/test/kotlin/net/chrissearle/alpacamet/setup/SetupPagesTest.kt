@@ -47,6 +47,17 @@ class SetupPagesTest :
             }
         }
 
+        test("a Site's page shows cloud cover apart from the Verdict, with the Locationforecast's freshness") {
+            appTest {
+                pollAll()
+                val page = client.get("/setup/v1/safetymonitor/0/setup").bodyAsText().compact()
+
+                page shouldContain "Cloud cover now</th><td>100.0 %"
+                page shouldContain "2026-11-30T13:28:50Z (23 min 10 s ago)"
+                page shouldContain "never affects Safe or Unsafe"
+            }
+        }
+
         test("an Unsafe Site's page says why: rain") {
             appTest {
                 pollAll(metNo.fixture("rain-in-window.json"))

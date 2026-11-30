@@ -157,7 +157,7 @@ class NowcastVerdictTest :
                 appTest {
                     pollAll()
 
-                    val home = metNo.requests.first()
+                    val home = metNo.nowcastRequests.first()
                     home.headers[HttpHeaders.UserAgent] shouldBe "alpaca-met-no-test/1.0 test@example.com"
                     home.url.encodedPath shouldBe "/weatherapi/nowcast/2.0/complete"
                     home.url.parameters["lat"] shouldBe "59.9139"
@@ -170,8 +170,8 @@ class NowcastVerdictTest :
                     pollAll(metNo.fixture("dry.json", lastModified = FIXTURE_NOW))
                     pollAll(metNo.notModified)
 
-                    metNo.requests.first().headers[HttpHeaders.IfModifiedSince] shouldBe null
-                    metNo.requests.last().headers[HttpHeaders.IfModifiedSince] shouldBe FIXTURE_NOW.httpDate()
+                    metNo.nowcastRequests.first().headers[HttpHeaders.IfModifiedSince] shouldBe null
+                    metNo.nowcastRequests.last().headers[HttpHeaders.IfModifiedSince] shouldBe FIXTURE_NOW.httpDate()
                 }
             }
         }

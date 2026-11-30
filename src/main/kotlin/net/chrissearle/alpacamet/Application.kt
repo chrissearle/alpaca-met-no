@@ -16,6 +16,9 @@ import net.chrissearle.alpacamet.alpaca.configureManagementRouting
 import net.chrissearle.alpacamet.config.InvalidConfiguration
 import net.chrissearle.alpacamet.config.toAppConfig
 import net.chrissearle.alpacamet.discovery.AlpacaDiscovery
+import net.chrissearle.alpacamet.forecast.ForecastStates
+import net.chrissearle.alpacamet.forecast.LocationforecastClient
+import net.chrissearle.alpacamet.forecast.LocationforecastPoller
 import net.chrissearle.alpacamet.nowcast.NowcastClient
 import net.chrissearle.alpacamet.nowcast.NowcastPoller
 import net.chrissearle.alpacamet.nowcast.SiteStates
@@ -57,6 +60,7 @@ class Dependencies(
 class Runtime(
     val sites: Sites,
     val poller: NowcastPoller,
+    val forecastPoller: LocationforecastPoller,
     val states: SiteStates,
     val verdicts: Verdicts
 )
@@ -86,17 +90,36 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
             clock = dependencies.clock,
             afterPoll = { site -> verdicts.verdictFor(site) }
         )
-    val devices = Devices(sites = config.sites, verdicts = verdicts, states = states, clock = dependencies.clock)
+    // Locationforecast supplies only what the Nowcast lacks (cloud cover) and never feeds the Verdict.
+    val forecasts = ForecastStates()
+    val forecastPoller =
+        LocationforecastPoller(
+            sites = config.sites,
+            client = LocationforecastClient(httpClient, config.metNoBaseUrl),
+            states = forecasts,
+            clock = dependencies.clock
+        )
+    val devices =
+        Devices(
+            sites = config.sites,
+            verdicts = verdicts,
+            states = states,
+            forecasts = forecasts,
+            clock = dependencies.clock
+        )
     val transactions = ServerTransactions()
 
     configureSerialization()
     configureMonitoring(isReady = poller::allAttempted)
     configureManagementRouting(devices, transactions)
     configureAlpacaRouting(devices, transactions)
-    configureSetupPages(config.sites, verdicts, states, dependencies.clock)
+    configureSetupPages(config.sites, verdicts, states, forecasts, dependencies.clock)
 
-    if (dependencies.startPolling) poller.start(this)
+    if (dependencies.startPolling) {
+        poller.start(this)
+        forecastPoller.start(this)
+    }
     if (config.discovery.enabled) AlpacaDiscovery(config.discovery.port, config.alpacaPort).start(this)
 
-    return Runtime(config.sites, poller, states, verdicts)
+    return Runtime(config.sites, poller, forecastPoller, states, verdicts)
 }

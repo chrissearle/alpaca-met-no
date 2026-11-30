@@ -34,9 +34,11 @@ Each Site appears as **two Alpaca devices that share one device number**:
 | Device | Use in N.I.N.A. | Provides |
 |---|---|---|
 | **SafetyMonitor** | *Equipment → Safety Monitor* | `IsSafe`: the Safe/Unsafe verdict above |
-| **ObservingConditions** | *Equipment → Weather* | Current Nowcast step: `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection` |
+| **ObservingConditions** | *Equipment → Weather* | Current Nowcast step: `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection`. Plus `CloudCover` (%) from the hourly Locationforecast |
 
-Other ObservingConditions values (cloud cover, pressure, sky quality, …) are not available from the Nowcast and are reported as *not implemented*.
+The Nowcast has no cloud cover, so `CloudCover` comes from MET Norway's hourly **Locationforecast**. It is **information only and never affects Safe or Unsafe**: the Verdict uses the Nowcast alone, so a Locationforecast outage can't make a Site Unsafe. The rule is that the Locationforecast only supplies values the Nowcast lacks.
+
+The remaining values (pressure, sky brightness, sky quality, sky temperature, star FWHM) are reported as *not implemented*. The Locationforecast only has sea-level pressure, and ASCOM requires pressure at the observatory.
 
 ## Sites and device numbers
 
@@ -176,7 +178,7 @@ It exits non-zero when it finds errors or issues. `-r` writes a machine-readable
 
 ## Credits
 
-- **Weather data from [MET Norway](https://www.met.no/)** via [api.met.no](https://api.met.no/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Nowcast product is built on the Nordic weather radar network.
+- **Weather data from [MET Norway](https://www.met.no/)** via [api.met.no](https://api.met.no/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Nowcast product is built on the Nordic weather radar network; cloud cover comes from the Locationforecast.
 - **[ASCOM Alpaca](https://ascom-standards.org/)**: the open device protocol this server implements.
 - **[N.I.N.A.](https://nighttime-imaging.eu/)** (Nighttime Imaging 'N' Astronomy): the imaging suite this was built for.
 

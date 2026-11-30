@@ -89,7 +89,7 @@ class ObservingConditionsTest :
         }
 
         context("values the Nowcast doesn't provide are NotImplemented") {
-            withData("cloudcover", "pressure", "skybrightness", "skyquality", "skytemperature", "starfwhm") { member ->
+            withData("pressure", "skybrightness", "skyquality", "skytemperature", "starfwhm") { member ->
                 appTest {
                     pollAll(metNo.fixture("dry.json"))
                     weather(member).errorNumber shouldBe NOT_IMPLEMENTED
@@ -125,7 +125,7 @@ class ObservingConditionsTest :
 
                 weather("timesincelastupdate", "SensorName" to "").value shouldBe 248.0
                 weather("timesincelastupdate", "SensorName" to "Temperature").value shouldBe 248.0
-                weather("timesincelastupdate", "SensorName" to "CloudCover").errorNumber shouldBe NOT_IMPLEMENTED
+                weather("timesincelastupdate", "SensorName" to "Pressure").errorNumber shouldBe NOT_IMPLEMENTED
                 weather("timesincelastupdate", "SensorName" to "Bogus").errorNumber shouldBe INVALID_VALUE
             }
         }
@@ -134,7 +134,7 @@ class ObservingConditionsTest :
             appTest {
                 weather("sensordescription", "SensorName" to "RainRate")["Value"]!!.jsonPrimitive.content shouldContain
                     "MET Norway"
-                weather("sensordescription", "SensorName" to "CloudCover").errorNumber shouldBe NOT_IMPLEMENTED
+                weather("sensordescription", "SensorName" to "Pressure").errorNumber shouldBe NOT_IMPLEMENTED
             }
         }
 
