@@ -19,3 +19,6 @@ dev.env
 
 # Generated in CI by the build-info step
 src/main/resources/build-info.properties
+
+### Browser checks ###
+.playwright-mcp/

@@ -20,6 +20,7 @@ import net.chrissearle.alpacamet.nowcast.NowcastPoller
 import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.NowcastVerdicts
 import net.chrissearle.alpacamet.safety.Verdicts
+import net.chrissearle.alpacamet.setup.configureSetupPages
 import net.chrissearle.alpacamet.site.Sites
 import java.time.Clock
 
@@ -91,6 +92,7 @@ fun Application.alpacaMet(dependencies: Dependencies): Runtime {
     configureMonitoring(isReady = poller::allAttempted)
     configureManagementRouting(devices, transactions)
     configureAlpacaRouting(devices, transactions)
+    configureSetupPages(config.sites, verdicts, states, dependencies.clock)
 
     if (dependencies.startPolling) poller.start(this)
 
