@@ -38,6 +38,10 @@ _Avoid_: Location, rig, observatory, station
 MET Norway's radar-based short-term precipitation forecast at 5-minute steps for the next two hours, covering the Nordic area only.
 _Avoid_: Forecast, radar data
 
+**Locationforecast**:
+MET Norway's hourly weather-model forecast for any location; used only for cloud cover, never for the Verdict.
+_Avoid_: Forecast, weather forecast
+
 **Radar Coverage**:
 Nowcast's own statement of whether radar data is currently available for a location.
 
