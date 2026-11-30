@@ -1,6 +1,6 @@
-# Using alpaca-met-no with N.I.N.A.
+# Using alpaca-met-no from N.I.N.A. or Polaris
 
-This guide is for the imager at the telescope. It covers how to connect N.I.N.A. to alpaca-met-no, what the server's answers mean, and what to do when something looks wrong.
+This guide is for the imager at the telescope. It covers how to connect [N.I.N.A.](https://nighttime-imaging.eu/) or [Polaris](https://polaris-astro.app.br/) to alpaca-met-no, what the server's answers mean, and what to do when something looks wrong.
 
 To install, configure or deploy the server, see the [README](README.md). This guide assumes a server is already running and that you know its address (for example `http://alpaca-server:11111`).
 
@@ -8,12 +8,22 @@ To install, configure or deploy the server, see the [README](README.md). This gu
 
 ## What it tells you
 
-alpaca-met-no watches MET Norway's radar **Nowcast** for each **Site** (a named place you image from, such as *Home* or *Summer cabin*). The Nowcast estimates rain in 5-minute steps for the next two hours. From it, the server gives each Site a **Verdict**:
+alpaca-met-no watches MET Norway's radar **Nowcast** for each **Site** (a named place you image from, such as _Home_ or _Summer cabin_). The Nowcast estimates rain in 5-minute steps for the next two hours. From it, the server offers each Site as two devices:
 
-- **Safe**: no rain is expected soon, and the data is fresh and trustworthy.
-- **Unsafe**: rain is on its way, rain was seen recently, or the server can't vouch for the data.
+- a **Safety Monitor**, which gives the Site's **Verdict**:
+  - **Safe**: no rain is expected soon, and the data is fresh and trustworthy.
+  - **Unsafe**: rain is on its way, rain was seen recently, or the server can't vouch for the data.
+- a **Weather** device (ASCOM calls it _ObservingConditions_), which gives the current rain rate, temperature, humidity, dew point and wind from the same Nowcast, plus cloud cover.
 
-N.I.N.A. reads the Verdict through a **Safety Monitor** device and can close up when it turns Unsafe. A second device, **Weather**, shows the current rain rate, temperature, humidity, dew point and wind from the same Nowcast.
+What each app can do with them:
+
+|                     | N.I.N.A.                                                       | Polaris                                                           |
+| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Safety Monitor      | Yes: shows Safe/Unsafe, and sequences can close up when Unsafe | Read the Verdict on the Site page ([step 7](#7-why-is-it-unsafe)) |
+| Weather values      | Yes: on the Weather panel, and usable in sequences             | Yes: in the RIGS tab's ASCOM / Alpaca device list                 |
+| Remembers your Site | Yes, per N.I.N.A. profile                                      | You pick the Site when you connect                                |
+
+The Polaris column was checked against the Polaris source in November 2026, so it may have changed since.
 
 It is a forecast from radar, not a rain sensor on your roof. It covers **the Nordic area only**.
 
@@ -21,7 +31,7 @@ It is a forecast from radar, not a rain sensor on your roof. It covers **the Nor
 
 ## 1. Find your Site's Device Number
 
-Every Site has a fixed **Device Number**, and that number is how N.I.N.A. tells the server where you are. Home is 0. The others are whatever the server's owner chose.
+Every Site has a fixed **Device Number**, and that number is how your app tells the server where you are. Home is 0. The others are whatever the server's owner chose.
 
 Open the server's Site list in a browser:
 
@@ -31,25 +41,35 @@ http://<server>:11111/setup
 
 It shows each Site's Device Number, name, coordinates and current Verdict. Note the number for each place you image from.
 
-> The numbers never change when Sites are added or removed, so a profile set up once stays correct.
+> The numbers never change when Sites are added or removed, so a setup made once stays correct.
 
 ---
 
-## 2. One N.I.N.A. profile per Site
+## 2. Choosing the Site in your app
 
-N.I.N.A. can't send its location to an Alpaca safety device, so **the Device Number you connect to is the Site you're at**. This fits the way N.I.N.A. already works with profiles. Make one profile per place:
+Alpaca can't send your location to the server, so **the Device Number you connect to is the Site you're at**. The apps handle this differently.
 
-| N.I.N.A. profile | Profile location | Safety Monitor | Weather |
-|---|---|---|---|
-| Home | Home's latitude/longitude | alpaca-met-no Home (Device Number 0) | Device Number 0 |
-| Stables | Stables' latitude/longitude | alpaca-met-no Stables (Device Number 1) | Device Number 1 |
-| Summer cabin | … | Device Number 2 | Device Number 2 |
+### N.I.N.A.: one profile per Site
+
+This fits the way N.I.N.A. already works with profiles. Make one profile per place:
+
+| N.I.N.A. profile | Profile location            | Safety Monitor                          | Weather         |
+| ---------------- | --------------------------- | --------------------------------------- | --------------- |
+| Home             | Home's latitude/longitude   | alpaca-met-no Home (Device Number 0)    | Device Number 0 |
+| Stables          | Stables' latitude/longitude | alpaca-met-no Stables (Device Number 1) | Device Number 1 |
+| Summer cabin     | …                           | Device Number 2                         | Device Number 2 |
 
 Each profile already holds that place's latitude and longitude for the mount. Pointing the same profile at the matching Device Number means the mount and the rain warning always agree on where you are.
 
+### Polaris: choose the Site when you connect
+
+Polaris keeps one location per profile, and you connect the Alpaca weather device from the RIGS tab. You choose the Site there, by picking the device whose number is that Site's Device Number ([step 3](#polaris-weather)).
+
 ---
 
-## 3. Add the Safety Monitor
+## 3. Connecting
+
+### N.I.N.A.: Safety Monitor
 
 In the profile for a Site, open **Equipment → Safety Monitor**.
 
@@ -66,43 +86,61 @@ Then select it in N.I.N.A. and **Connect**.
 
 Once connected, N.I.N.A. shows the device as Safe or Unsafe. Use the device's settings button to open that Site's status page in a browser (see [step 7](#7-why-is-it-unsafe)).
 
+### N.I.N.A.: Weather
+
+This is optional. In the same profile, open **Equipment → Weather** and add the **ObservingConditions** device the same way, with the **same Device Number**.
+
+### Polaris: Weather
+
+1. Open the **RIGS** tab and choose **ASCOM / Alpaca**.
+2. Add the server one of two ways:
+   - **Discovery:** click **Discover & connect**. Polaris connects _every_ device it finds, so all your Sites get connected, not just the one you're at. That does no harm, but make sure you read the right one.
+   - **Manual:** click **Show details** (the fields are already visible if discovery found nothing). Enter the server's address in **Manual host** and `11111` in **Port**, then click **List devices**. Find the **ObservingConditions** row whose **#** is your Site's Device Number ([step 1](#1-find-your-sites-device-number)) and click **Connect**.
+3. Click **ℹ** on that row to see the current values.
+
+> The values appear under **ℹ** in this device list. The RIGS tab's **Weather** card is for INDI weather devices.
+
 ---
 
-## 4. Add the Weather device (optional)
+## 4. The weather values
 
-In the same profile, open **Equipment → Weather** and add the **ObservingConditions** device the same way, with the **same Device Number**.
+| Value               | Unit           | Taken from                                                          |
+| ------------------- | -------------- | ------------------------------------------------------------------- |
+| Rain rate           | mm/h           | The Nowcast step covering _now_                                     |
+| Temperature         | °C             | The Nowcast's current analysis                                      |
+| Humidity            | %              | The Nowcast's current analysis                                      |
+| Dew point           | °C             | Calculated from temperature and humidity                            |
+| Wind speed and gust | m/s            | The Nowcast's current analysis                                      |
+| Wind direction      | degrees (from) | The Nowcast's current analysis                                      |
+| Cloud cover         | %              | MET Norway's hourly **Locationforecast**, for the hour covering now |
 
-| Value | Unit | Taken from |
-|---|---|---|
-| Rain rate | mm/h | The Nowcast step covering *now* |
-| Temperature | °C | The Nowcast's current analysis |
-| Humidity | % | The Nowcast's current analysis |
-| Dew point | °C | Calculated from temperature and humidity |
-| Wind speed and gust | m/s | The Nowcast's current analysis |
-| Wind direction | degrees (from) | The Nowcast's current analysis |
-| Cloud cover | % | MET Norway's hourly **Locationforecast**, for the hour covering now |
-
-The Nowcast has no cloud cover, so that value comes from the Locationforecast, a weather model updated about hourly. It is **for information only and never affects Safe or Unsafe**. Use it in your own sequence conditions if you like ([step 8](#8-using-it-in-a-sequence)). It changes on the hour, not gradually.
-
-Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't available. They are reported as *not implemented* and N.I.N.A. leaves them blank.
+The Nowcast has no cloud cover, so that value comes from the Locationforecast, a weather model updated about hourly. It is **for information only and never affects Safe or Unsafe**. It changes on the hour, not gradually.
 
 The values are instantaneous, not averaged. The Nowcast values update every few minutes; cloud cover updates when the Locationforecast does, roughly hourly.
+
+Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't available. The server reports them as _not implemented_, and the apps show that differently:
+
+- **N.I.N.A.** leaves them blank. If the server can't give a value it would normally have (see [Troubleshooting](#9-troubleshooting)), N.I.N.A. shows an error.
+- **Polaris** shows **0** for all of these cases. Pressure and the sky values always read 0. **A rain rate of 0 doesn't prove it's dry**: with no fresh Nowcast, or with Radar Coverage unavailable, Polaris still shows 0 mm/h. Cloud cover reads 0 % in the same way when the Locationforecast is missing. If a value looks too good, check the Site's page ([step 7](#7-why-is-it-unsafe)).
 
 ---
 
 ## 5. Moving the rig to another Site
 
-1. Set up and connect the network so N.I.N.A. can reach the server. A VPN back home works fine.
-2. In N.I.N.A., **switch to that Site's profile**.
-3. Connect the Safety Monitor (and Weather).
+1. Set up and connect the network so your app can reach the server. A VPN back home works fine.
+2. Choose the new Site:
+   - **N.I.N.A.:** switch to that Site's profile, then connect the Safety Monitor (and Weather).
+   - **Polaris:** set Polaris's location for the new place as usual, then connect the ObservingConditions device with the new Site's Device Number ([step 3](#polaris-weather)).
 
 Nothing changes on the server. It polls every Site all the time, so when you arrive it already knows whether rain was seen there recently.
 
-> ⚠️ The one thing to get right is the profile. If you connect the Stables profile while you're at the Summer cabin, you'll get the Stables' weather. Glance at the device name in N.I.N.A., or the Site page, after connecting.
+> ⚠️ The one thing to get right is the Device Number. If you connect the Stables while you're at the Summer cabin, you'll get the Stables' weather. After connecting, glance at the device name in your app, or at the Site page.
 
 ---
 
 ## 6. Reading the Verdict
+
+The Verdict reaches your app through the Safety Monitor, so this applies to **N.I.N.A.** Polaris users can still read the Verdict on the Site's page ([step 7](#7-why-is-it-unsafe)).
 
 The server decides Safe or Unsafe for each Site, and every rig connected to that Site sees the same answer.
 
@@ -121,7 +159,7 @@ Otherwise the Site is **Safe**.
 
 **After the server restarts** it has no memory of earlier rain. A Site whose window is dry is Safe straight away, so a server update doesn't trigger safety actions on every rig.
 
-**The settings are on the server.** The Look-ahead Window, rain threshold, Dry Period and staleness limit are set by whoever runs the server, globally or per Site, and N.I.N.A. can't change them. Each Site's page shows the values in effect. If you want your own rules, see [Using it in a sequence](#8-using-it-in-a-sequence).
+**The settings are on the server.** The Look-ahead Window, rain threshold, Dry Period and staleness limit are set by whoever runs the server, globally or per Site, and your app can't change them. Each Site's page shows the values in effect. If you want your own rules, see [Using it in a sequence](#8-using-it-in-a-sequence).
 
 ---
 
@@ -133,7 +171,7 @@ Open the Site's page:
 http://<server>:11111/setup/v1/safetymonitor/<Device Number>/setup
 ```
 
-This is the page N.I.N.A.'s device settings button opens. It shows:
+N.I.N.A.'s device settings button opens this page. In Polaris, open it in a browser yourself. It shows:
 
 - the **Verdict** and, in plain words, **why**
 - when MET Norway last updated the Nowcast, and how long ago
@@ -141,54 +179,74 @@ This is the page N.I.N.A.'s device settings button opens. It shows:
 - **Radar Coverage**
 - the Site's Look-ahead Window, rain threshold, Dry Period and staleness limit
 
+This page is also the place to check whether the weather values are fresh, whichever app you use.
+
 Typical reasons and what they mean:
 
-| Reason on the page | Meaning |
-|---|---|
-| *Rain of 0.4 mm/h expected at 21:35Z, within the Look-ahead Window* | Rain is forecast within the window (times are UTC). |
-| *Waiting out the Dry Period: rain last seen at 21:40Z; Safe from 21:55Z if it stays dry* | The rain has moved on; the Site becomes Safe at the time shown unless more rain appears. |
-| *Radar Coverage is 'temporarily unavailable'* | MET Norway's radar can't see this Site right now, so rain can't be ruled out. |
-| *Nowcast is stale: last successful poll at …* | The server hasn't been able to reach met.no recently. |
-| *No Nowcast received yet: …* | The server has just started, or can't reach met.no at all. The text after the colon gives the error. |
+| Reason on the page                                                                       | Meaning                                                                                              |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| _Rain of 0.4 mm/h expected at 21:35Z, within the Look-ahead Window_                      | Rain is forecast within the window (times are UTC).                                                  |
+| _Waiting out the Dry Period: rain last seen at 21:40Z; Safe from 21:55Z if it stays dry_ | The rain has moved on; the Site becomes Safe at the time shown unless more rain appears.             |
+| _Radar Coverage is 'temporarily unavailable'_                                            | MET Norway's radar can't see this Site right now, so rain can't be ruled out.                        |
+| _Nowcast is stale: last successful poll at …_                                            | The server hasn't been able to reach met.no recently.                                                |
+| _No Nowcast received yet: …_                                                             | The server has just started, or can't reach met.no at all. The text after the colon gives the error. |
 
 ---
 
 ## 8. Using it in a sequence
 
+### N.I.N.A.
+
 N.I.N.A.'s advanced sequencer has safety instructions and conditions that act on the Safety Monitor, for example waiting until it's safe before starting, or looping only while it's safe. What happens when it turns Unsafe (park the mount, close the roof, stop guiding) is set up in your sequence and observatory equipment, not in alpaca-met-no.
 
 To apply your own threshold (for example, to tolerate drizzle), use the Weather device's **rain rate** in your sequence and treat the Safety Monitor as the server's opinion. Keep in mind that the Safety Monitor also covers the Dry Period and Fail Closed, which the raw rain rate does not.
+
+### Polaris
+
+Polaris's safety trigger and _loop while safe_ condition work with an INDI weather device. alpaca-met-no's values are for viewing in Polaris, so set up rig protection there with an INDI weather or rain sensor.
 
 ---
 
 ## 9. Troubleshooting
 
-**N.I.N.A. doesn't list the server**
-- Discovery is a LAN broadcast. It doesn't cross routers or VPNs, and it doesn't reach a server in Kubernetes or behind Docker's default network. Add the device by address instead ([step 3](#3-add-the-safety-monitor)).
+**Your app doesn't list the server**
+
+- Discovery is a LAN broadcast. It doesn't cross routers or VPNs, and it doesn't reach a server in Kubernetes or behind Docker's default network. Add the server by address instead ([step 3](#3-connecting)).
 - The server's owner may have turned discovery off.
 - On the server machine, a firewall may be blocking UDP port 32227.
 
 **Connecting fails with an error about the device number**
-- No Site has that Device Number. Check `http://<server>:11111/setup` and fix the device in the profile.
 
-**It's always Unsafe**
+- No Site has that Device Number. Check `http://<server>:11111/setup` and fix the device in the N.I.N.A. profile. In Polaris you pick from the devices the server lists, so this doesn't come up.
+
+**The weather values are errors, or 0 in Polaris**
+
+- The server has no fresh Nowcast for the Site (same reasons as _always Unsafe_ below). Rain rate alone failing means Radar Coverage is unavailable; the other values still work.
+- Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. The Site page's _Cloud cover_ section shows the last error. This never affects Safe or Unsafe.
+- Polaris shows 0 instead of an error in both cases ([step 4](#4-the-weather-values)).
+
+**Polaris: alpaca-met-no isn't on the Weather card**
+
+- That card is for INDI weather devices. Alpaca weather devices are in the RIGS tab's ASCOM / Alpaca device list ([step 3](#polaris-weather)).
+
+**It's always Unsafe** (N.I.N.A.)
+
 - Open the Site's page ([step 7](#7-why-is-it-unsafe)) and read the reason.
-- *No Nowcast received yet* or *stale*: the server can't reach api.met.no. That's a network or server problem, not weather.
-- *Radar Coverage*: check whether the Site is inside the Nordic radar area.
-- *Dry Period*: wait until the time shown.
+- _No Nowcast received yet_ or _stale_: the server can't reach api.met.no. That's a network or server problem, not weather.
+- _Radar Coverage_: check whether the Site is inside the Nordic radar area.
+- _Dry Period_: wait until the time shown.
 
-**It says Unsafe but the sky is clear**
+**It says Unsafe but the sky is clear** (N.I.N.A.)
+
 - Rain is forecast within the Look-ahead Window, or the Dry Period after earlier rain isn't over yet. The page says which, and when that changes.
 
-**The Weather panel shows errors instead of values**
-- The server has no fresh Nowcast for the Site (same reasons as *always Unsafe*). Rain rate alone erroring means Radar Coverage is unavailable; the other values still work.
-- Cloud cover alone erroring means the server has no Locationforecast from the last 2 hours. The Site page's *Cloud cover* section shows the last error. This never affects Safe or Unsafe.
+**IsSafe is false although the page says Safe** (N.I.N.A.)
 
-**It says Safe but it's raining**
-- The Nowcast is a radar estimate and can miss light or very local showers. Don't make alpaca-met-no your only protection for valuable equipment; a physical rain sensor is a good companion.
-
-**IsSafe is false although the page says Safe**
 - Make sure the Safety Monitor is **connected** in N.I.N.A. A device that isn't connected always reads as not safe.
+
+**It says Safe, or shows no rain, but it's raining**
+
+- The Nowcast is a radar estimate and can miss light or very local showers. Don't make alpaca-met-no your only protection for valuable equipment; a physical rain sensor is a good companion.
 
 ---
 
@@ -196,4 +254,4 @@ To apply your own threshold (for example, to tolerate drizzle), use the Weather 
 
 Weather data from [MET Norway](https://www.met.no/) ([api.met.no](https://api.met.no/)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-alpaca-met-no is not affiliated with or endorsed by MET Norway, the ASCOM Initiative or the N.I.N.A. project.
+alpaca-met-no is not affiliated with or endorsed by MET Norway, the ASCOM Initiative, the N.I.N.A. project or the Polaris project.

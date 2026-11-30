@@ -2,19 +2,28 @@
 
 > **Status: under development.** This README describes the intended behaviour.
 
-A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/), built on weather radar.
+This provides:
 
-`alpaca-met-no` is a small [ASCOM Alpaca](https://ascom-standards.org/About/Index.htm) server. It watches MET Norway's radar-based **Nowcast** for each place you image from and tells N.I.N.A. whether rain is on its way, so N.I.N.A. can park the mount and close the roof before the first drops arrive.
+- A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/)
+- Weather data for [N.I.N.A.](https://nighttime-imaging.eu/) and [Polaris](https://polaris-astro.app.br/)
+
+`alpaca-met-no` is a small [ASCOM Alpaca](https://ascom-standards.org/About/Index.htm) server. It watches MET Norway's radar-based **Nowcast** and the normal **Locationforecast** for each place you image from.
+
+It can tell N.I.N.A. whether rain is on its way, so N.I.N.A. can park the mount and close the roof before the first drops arrive.
 
 It covers **the Nordic area only**, because that is where MET Norway's Nowcast has radar coverage.
 
-**Using it from N.I.N.A.?** See **[USAGE.md](USAGE.md)**: setting up a profile per Site, reading the Verdict, and troubleshooting. This README covers what the server is, and how to run and build it.
+**Using it from N.I.N.A.?** See **[USAGE.md](USAGE.md)**: setting up a profile per Site, adding the weather, reading the safety Verdict, and troubleshooting.
+
+**Using it from Polaris?** See **[USAGE.md](USAGE.md#polaris-weather)**: connecting, and reading the values.
+
+This README covers what the server is, and how to run and build it.
 
 ---
 
 ## How it decides
 
-For each **Site** (a named place you set up at, such as *Home*, *Stables* or *Summer cabin*), the server fetches the Nowcast every few minutes. The Nowcast gives the expected rain rate in 5-minute steps for the next two hours.
+For each **Site** (a named place you set up at, such as _Home_, _Stables_ or _Summer cabin_), the server fetches the Nowcast every few minutes. The Nowcast gives the expected rain rate in 5-minute steps for the next two hours.
 
 The Site is **Unsafe** when:
 
@@ -25,30 +34,32 @@ After being Unsafe, a Site only becomes **Safe** again when the Look-ahead Windo
 
 When the server starts, it has no rain history, so it reports Safe straight away if the Look-ahead Window is dry. A redeploy therefore doesn't trigger safety actions on every rig.
 
-Every N.I.N.A. install connected to the same Site sees the same verdict.
+Every client connected to the same Site sees the same verdict and the same weather values.
 
-## What N.I.N.A. sees
+## What N.I.N.A. or Polaris sees
 
 Each Site appears as **two Alpaca devices that share one device number**:
 
-| Device | Use in N.I.N.A. | Provides |
-|---|---|---|
-| **SafetyMonitor** | *Equipment → Safety Monitor* | `IsSafe`: the Safe/Unsafe verdict above |
-| **ObservingConditions** | *Equipment → Weather* | Current Nowcast step: `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection`. Plus `CloudCover` (%) from the hourly Locationforecast |
+| Device                  | Use in N.I.N.A.              | Use in Polaris                                                    | Provides                                                                                                                                                                         |
+| ----------------------- | ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SafetyMonitor**       | _Equipment → Safety Monitor_ | Not supported                                                     | `IsSafe`: the Safe/Unsafe verdict above                                                                                                                                          |
+| **ObservingConditions** | _Equipment → Weather_        | _RIGS → ASCOM / Alpaca_, then ℹ on the device row (display only) | Current Nowcast step: `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection`. Plus `CloudCover` (%) from the hourly Locationforecast |
 
 The Nowcast has no cloud cover, so `CloudCover` comes from MET Norway's hourly **Locationforecast**. It is **information only and never affects Safe or Unsafe**: the Verdict uses the Nowcast alone, so a Locationforecast outage can't make a Site Unsafe. The rule is that the Locationforecast only supplies values the Nowcast lacks.
 
-The remaining values (pressure, sky brightness, sky quality, sky temperature, star FWHM) are reported as *not implemented*. The Locationforecast only has sea-level pressure, and ASCOM requires pressure at the observatory.
+The remaining values (pressure, sky brightness, sky quality, sky temperature, star FWHM) are reported as _not implemented_. The Locationforecast only has sea-level pressure, and ASCOM requires pressure at the observatory.
 
 ## Sites and device numbers
 
-Alpaca gives N.I.N.A. no way to tell a server *where* it is. A connection consists of only a host, a port and a **device number**. So each Site is defined in the server's config and given a fixed device number, and **the device number you connect to is the Site you're at**.
+Alpaca gives a client no way to tell a server _where_ it is. A connection consists of only a host, a port and a **device number**. So each Site is defined in the server's config and given a fixed device number, and **the device number you connect to is the Site you're at**.
 
 Using a portable rig at several places works well with N.I.N.A. profiles:
 
-1. Create one N.I.N.A. profile per place (*Home*, *Stables*, …). You probably already do this, since the profile also holds the site latitude and longitude for the mount.
+1. Create one profile per place (_Home_, _Stables_, …). You probably already do this, since the profile also holds the site latitude and longitude for the mount.
 2. In each profile, point the Safety Monitor (and Weather, if you use it) at that place's device number.
 3. When you move, switch profile. Nothing changes on the server.
+
+Polaris has a single location per profile and doesn't remember which Alpaca weather device you connected, so there you pick the Site's device number each time you connect.
 
 Device numbers are written explicitly in the config, not taken from their order in the list. Removing a Site therefore never shifts another Site onto a number an old profile still uses. Connecting to a device number that has no Site fails with an error, instead of quietly giving you somewhere else's weather.
 
@@ -70,9 +81,9 @@ docker run -d --name alpaca-met-no \
 ```
 
 - **11111/tcp**: the Alpaca API and setup pages (the conventional Alpaca port).
-- **32227/udp**: Alpaca discovery, so N.I.N.A. can find the server by itself. The server answers a discovery broadcast with the port of its Alpaca API (11111, or whatever `PORT` sets).
+- **32227/udp**: Alpaca discovery, so clients can find the server by themselves. The server answers a discovery broadcast with the port of its Alpaca API (11111, or whatever `PORT` sets).
 
-Discovery is a LAN broadcast, so it only works when the server sees the LAN's broadcasts directly: on the host itself or with host networking (`--network host`), not behind Docker's default bridge network. If N.I.N.A. can't find the server, add it by host and port instead (see below). On macOS, allow Java to accept incoming connections when the firewall asks.
+Discovery is a LAN broadcast, so it only works when the server sees the LAN's broadcasts directly: on the host itself or with host networking (`--network host`), not behind Docker's default bridge network. If N.I.N.A./Polaris can't find the server, add it by host and port instead (see below). On macOS, allow Java to accept incoming connections when the firewall asks.
 
 ### Configuration
 
@@ -85,11 +96,11 @@ metno:
 
 alpaca:
   discovery:
-    enabled: true            # set false when running in Kubernetes (see below)
+    enabled: true # set false when running in Kubernetes (see below)
 
-safety:                      # defaults for every Site (these are the built-in values)
+safety: # defaults for every Site (these are the built-in values)
   lookAheadMinutes: 30
-  rainThresholdMmPerHour: 0.0   # Unsafe when the rain rate is ABOVE this
+  rainThresholdMmPerHour: 0.0 # Unsafe when the rain rate is ABOVE this
   dryPeriodMinutes: 15
   staleAfterMinutes: 15
 
@@ -102,7 +113,7 @@ sites:
     name: Mountain cabin
     latitude: 61.1153
     longitude: 10.4662
-    lookAheadMinutes: 45     # any safety setting can be overridden per Site
+    lookAheadMinutes: 45 # any safety setting can be overridden per Site
 ```
 
 Notes:
@@ -120,24 +131,28 @@ UDP broadcast discovery normally can't reach a pod, so set `alpaca.discovery.ena
 
 Health endpoints for probes:
 
-| Endpoint | Meaning |
-|---|---|
-| `/health/live` | The process is up |
+| Endpoint        | Meaning                                                        |
+| --------------- | -------------------------------------------------------------- |
+| `/health/live`  | The process is up                                              |
 | `/health/ready` | Config is loaded and the first Nowcast poll has been attempted |
-| `/version` | The build version |
+| `/version`      | The build version                                              |
 
-Readiness deliberately does **not** depend on met.no being reachable. If met.no is down, the server should stay up and report Unsafe. It should not drop out of the cluster and leave N.I.N.A. with nothing to talk to.
+Readiness deliberately does **not** depend on met.no being reachable. If met.no is down, the server should stay up and report Unsafe. It should not drop out of the cluster and leave clients with nothing to talk to.
 
 To add tracing, attach an OpenTelemetry Java agent through `JAVA_OPTS`. None is bundled.
 
 ## Adding it in N.I.N.A.
 
-1. Open *Equipment → Safety Monitor*.
+1. Open _Equipment → Safety Monitor_.
 2. If discovery is on, refresh the device list and pick **alpaca-met-no – \<Site name\>**.
    If discovery is off, add an Alpaca device by hand with the server's host, port `11111` and the Site's device number.
-3. Connect. Do the same under *Equipment → Weather* if you want the rain rate and other values.
+3. Connect. Do the same under _Equipment → Weather_ if you want the rain rate and other values.
 
 The device's settings button opens the setup page for that Site.
+
+## Adding it to Polaris
+
+[Polaris](https://polaris-astro.app.br/) can connect to the **ObservingConditions** device and display its values, either by discovery or by manual host and port. See [USAGE.md](USAGE.md#polaris-weather).
 
 ## Security
 
@@ -163,7 +178,7 @@ The tests replay recorded Nowcast responses, so they never call met.no.
 1. Start the server with a config containing at least one Site (`./gradlew run`, or the container).
 2. Open ConformU and choose the device. Either let it discover the server, or enter the host, port `11111`, device type and the Site's device number by hand.
 3. Run the conformance check for **SafetyMonitor**, then again for **ObservingConditions**, on the same device number.
-4. Fix any errors it reports. Issues and information messages are worth reading too. For example, ObservingConditions properties the Nowcast doesn't provide are *expected* to be reported as not implemented.
+4. Fix any errors it reports. Issues and information messages are worth reading too. For example, ObservingConditions properties the Nowcast doesn't provide are _expected_ to be reported as not implemented.
 
 CI runs the same checks on every push. It runs `alpacaprotocol` and `conformance` for each device type against a server whose met.no requests go to a local stub, so results don't depend on the weather. The results appear in the GitHub Actions **job summary**, with errors and issues also shown as **annotations** on the run and on pull requests.
 
