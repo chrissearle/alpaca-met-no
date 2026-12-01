@@ -39,7 +39,7 @@ MET Norway's radar-based short-term precipitation forecast at 5-minute steps for
 _Avoid_: Forecast, radar data
 
 **Locationforecast**:
-MET Norway's hourly weather-model forecast for any location; used only for cloud cover, never for the Verdict.
+MET Norway's hourly weather-model forecast for any location. ObservingConditions takes cloud cover from it, and any other value the Nowcast can't give right now (see ADR-0003). Never used for the Verdict.
 _Avoid_: Forecast, weather forecast
 
 **Radar Coverage**:

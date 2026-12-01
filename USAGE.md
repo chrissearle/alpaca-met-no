@@ -13,7 +13,7 @@ alpaca-met-no watches MET Norway's radar **Nowcast** for each **Site** (a named 
 - a **Safety Monitor**, which gives the Site's **Verdict**:
   - **Safe**: no rain is expected soon, and the data is fresh and trustworthy.
   - **Unsafe**: rain is on its way, rain was seen recently, or the server can't vouch for the data.
-- a **Weather** device (ASCOM calls it _ObservingConditions_), which gives the current rain rate, temperature, humidity, dew point and wind from the same Nowcast, plus cloud cover.
+- a **Weather** device (ASCOM calls it _ObservingConditions_), which gives the current rain rate, temperature, humidity, dew point and wind from the same Nowcast, plus cloud cover. MET Norway's hourly Locationforecast fills in any of these the Nowcast can't give.
 
 What each app can do with them:
 
@@ -104,24 +104,31 @@ This is optional. In the same profile, open **Equipment → Weather** and add th
 
 ## 4. The weather values
 
-| Value               | Unit           | Taken from                                                          |
-| ------------------- | -------------- | ------------------------------------------------------------------- |
-| Rain rate           | mm/h           | The Nowcast step covering _now_                                     |
-| Temperature         | °C             | The Nowcast's current analysis                                      |
-| Humidity            | %              | The Nowcast's current analysis                                      |
-| Dew point           | °C             | Calculated from temperature and humidity                            |
-| Wind speed and gust | m/s            | The Nowcast's current analysis                                      |
-| Wind direction      | degrees (from) | The Nowcast's current analysis                                      |
-| Cloud cover         | %              | MET Norway's hourly **Locationforecast**, for the hour covering now |
+| Value          | Unit           | Taken from                                                                         |
+| -------------- | -------------- | ---------------------------------------------------------------------------------- |
+| Rain rate      | mm/h           | The Nowcast step covering _now_; otherwise the Locationforecast's amount this hour |
+| Temperature    | °C             | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Humidity       | %              | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Dew point      | °C             | Calculated from the temperature and humidity of one of the two                     |
+| Wind speed     | m/s            | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Wind gust      | m/s            | The Nowcast's current analysis only                                                |
+| Wind direction | degrees (from) | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Cloud cover    | %              | MET Norway's hourly **Locationforecast** only, for the hour covering now           |
 
-The Nowcast has no cloud cover, so that value comes from the Locationforecast, a weather model updated about hourly. It is **for information only and never affects Safe or Unsafe**. It changes on the hour, not gradually.
+The Nowcast is always used when it has the value. MET Norway's **Locationforecast**, a weather model updated about hourly, fills in when it doesn't:
 
-The values are instantaneous, not averaged. The Nowcast values update every few minutes; cloud cover updates when the Locationforecast does, roughly hourly.
+- cloud cover, which the Nowcast never has
+- the rain rate at a Site outside the radar area (no Radar Coverage), or while the radar is temporarily unavailable
+- everything except wind gust, while the Nowcast is missing or stale
+
+Locationforecast values are **for information only and never affect Safe or Unsafe**. A Site outside the radar area stays Safe even if the Locationforecast expects rain there, and the Safety Monitor tells you nothing about rain at such a Site. Locationforecast values change on the hour, not gradually.
+
+The values are instantaneous, not averaged. Nowcast values update every few minutes; Locationforecast values update roughly hourly. _TimeSinceLastUpdate_ for a value gives the age of whichever product it came from.
 
 Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't available. The server reports them as _not implemented_, and the apps show that differently:
 
 - **N.I.N.A.** leaves them blank. If the server can't give a value it would normally have (see [Troubleshooting](#9-troubleshooting)), N.I.N.A. shows an error.
-- **Polaris** shows **0** for all of these cases. Pressure and the sky values always read 0. **A rain rate of 0 doesn't prove it's dry**: with no fresh Nowcast, or with Radar Coverage unavailable, Polaris still shows 0 mm/h. Cloud cover reads 0 % in the same way when the Locationforecast is missing. If a value looks too good, check the Site's page ([step 7](#7-why-is-it-unsafe)).
+- **Polaris** shows **0** for all of these cases. Pressure and the sky values always read 0. **A rain rate of 0 doesn't prove it's dry**: with neither a fresh Nowcast nor a fresh Locationforecast, Polaris still shows 0 mm/h. Cloud cover reads 0 % in the same way when the Locationforecast is missing. If a value looks too good, check the Site's page ([step 7](#7-why-is-it-unsafe)).
 
 ---
 
@@ -224,8 +231,8 @@ Polaris's safety trigger and _loop while safe_ condition work with an INDI weath
 
 **The weather values are errors, or 0 in Polaris**
 
-- The server has no fresh Nowcast for the Site (same reasons as _always Unsafe_ below). Rain rate alone failing means Radar Coverage is unavailable; the other values still work.
-- Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. The Site page's _Cloud cover_ section shows the last error. This never affects Safe or Unsafe.
+- A value is an error only when neither product can give it: no fresh Nowcast (same reasons as _always Unsafe_ below) **and** no Locationforecast from the last 2 hours. The error message gives both reasons.
+- Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. Wind gust alone failing means it has no fresh Nowcast. The Site page's _Cloud cover_ section shows the last Locationforecast error. This never affects Safe or Unsafe.
 - Polaris shows 0 instead of an error in both cases ([step 4](#4-the-weather-values)).
 
 **Polaris: alpaca-met-no isn't on the Weather card**
