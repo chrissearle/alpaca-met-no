@@ -84,9 +84,7 @@ fun evaluate(
         }
 
         nowcast.radarCoverage.isNoCoverage -> {
-            Verdict.Safe(
-                "No Radar Coverage at this Site: the Nowcast cannot see rain here, so rain never makes it Unsafe"
-            )
+            Verdict.Safe("No Radar Coverage")
         }
 
         !nowcast.radarCoverage.isOk -> {

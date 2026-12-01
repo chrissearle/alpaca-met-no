@@ -36,6 +36,16 @@ class SetupPagesTest :
             }
         }
 
+        test("a Site's page is titled with just its name, with the Verdict under Safety Monitor") {
+            appTest {
+                pollAll(metNo.fixture("dry.json"))
+                val page = client.get("/setup/v1/safetymonitor/2/setup").bodyAsText().compact()
+
+                page shouldContain "<h1>Cabin</h1>"
+                page shouldContain "<h2>Safety Monitor</h2><p><span class=\"verdict safe\">Safe</span></p>"
+            }
+        }
+
         test("a Safe Site's page shows the Verdict, Nowcast freshness, Radar Coverage and effective settings") {
             appTest {
                 pollAll(metNo.fixture("dry.json"))
@@ -43,21 +53,36 @@ class SetupPagesTest :
 
                 page shouldContain "verdict safe"
                 page shouldContain "${timeTag("2026-11-30T13:47:52Z")}(4 min 8 s ago)" // Nowcast updated
-                page shouldContain "Radar Coverage</th><td>ok"
+                page shouldContain "Radar Coverage</th><td>OK"
                 page shouldContain "45 minutes" // Cabin's own Look-ahead Window
                 page shouldContain "above 0.5 mm/h"
                 page shouldContain "5 minutes" // Cabin's own Dry Period
             }
         }
 
-        test("a Site's page shows cloud cover apart from the Verdict, with the Locationforecast's freshness") {
+        test("a Site's page shows every Observing Conditions value with the product it came from") {
             appTest {
-                pollAll()
+                pollAll(metNo.fixture("dry.json"))
                 val page = client.get("/setup/v1/safetymonitor/0/setup").bodyAsText().compact()
 
-                page shouldContain "Cloud cover now</th><td>100.0 %"
-                page shouldContain "${timeTag("2026-11-30T13:28:50Z")}(23 min 10 s ago)"
-                page shouldContain "never affects Safe or Unsafe"
+                page shouldContain "<h2>Observing Conditions</h2>"
+                page shouldContain "Temperature</th><td>3.0 °C</td><td>Nowcast"
+                page shouldContain "Dew point</th><td>2.8 °C</td><td>Nowcast"
+                page shouldContain "Wind gust</th><td>2.0 m/s</td><td>Nowcast"
+                page shouldContain "Cloud cover</th><td>100.0 %</td><td>Location Forecast"
+                page shouldContain
+                    "Location Forecast updated</th><td>${timeTag("2026-11-30T13:28:50Z")}(23 min 10 s ago)"
+                page shouldNotContain "Locationforecast"
+            }
+        }
+
+        test("an Observing Conditions value neither product can give says why") {
+            appTest {
+                metNo.forecastHandler = metNo.status(HttpStatusCode.InternalServerError)
+                pollAll(metNo.fixture("dry.json"))
+                val page = client.get("/setup/v1/safetymonitor/0/setup").bodyAsText().compact()
+
+                page shouldContain "Cloud cover</th><td>not available</td><td>No Location Forecast received yet"
             }
         }
 

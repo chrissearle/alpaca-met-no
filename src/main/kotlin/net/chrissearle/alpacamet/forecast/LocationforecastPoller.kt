@@ -78,7 +78,7 @@ class LocationforecastPoller(
             }
 
         result.onLeft { reason ->
-            logger.warn { "Locationforecast poll failed for Site '${site.name}' (${site.deviceNumber}): $reason" }
+            logger.warn { "Location Forecast poll failed for Site '${site.name}' (${site.deviceNumber}): $reason" }
         }
 
         return result.fold(

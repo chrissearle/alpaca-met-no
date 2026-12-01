@@ -48,21 +48,25 @@ private fun dewPointOf(
  */
 internal enum class Sensor(
     val ascomName: String,
+    val label: String,
+    val unit: String,
     val nowcast: ((Readings) -> Double?)?,
     val forecast: ((ForecastStep) -> Double?)?
 ) {
-    RainRate("RainRate", { it.rainRate }, { it.precipitationAmount }),
-    Temperature("Temperature", { it.current.airTemperature }, { it.airTemperature }),
-    Humidity("Humidity", { it.current.relativeHumidity }, { it.relativeHumidity }),
+    RainRate("RainRate", "Rain rate", "mm/h", { it.rainRate }, { it.precipitationAmount }),
+    Temperature("Temperature", "Temperature", "°C", { it.current.airTemperature }, { it.airTemperature }),
+    Humidity("Humidity", "Humidity", "%", { it.current.relativeHumidity }, { it.relativeHumidity }),
     DewPoint(
         "DewPoint",
+        "Dew point",
+        "°C",
         { dewPointOf(it.current.airTemperature, it.current.relativeHumidity) },
         { dewPointOf(it.airTemperature, it.relativeHumidity) }
     ),
-    WindSpeed("WindSpeed", { it.current.windSpeed }, { it.windSpeed }),
-    WindGust("WindGust", { it.current.windSpeedOfGust }, null),
-    WindDirection("WindDirection", { it.current.windFromDirection }, { it.windFromDirection }),
-    CloudCover("CloudCover", null, { it.cloudAreaFraction });
+    WindSpeed("WindSpeed", "Wind speed", "m/s", { it.current.windSpeed }, { it.windSpeed }),
+    WindGust("WindGust", "Wind gust", "m/s", { it.current.windSpeedOfGust }, null),
+    WindDirection("WindDirection", "Wind direction", "°", { it.current.windFromDirection }, { it.windFromDirection }),
+    CloudCover("CloudCover", "Cloud cover", "%", null, { it.cloudAreaFraction });
 
     val member: String = ascomName.lowercase()
 
@@ -81,10 +85,19 @@ internal data class Readings(
     val rainRate: Double?
 )
 
-/** One sensor value, and when MET Norway updated the product it came from. */
+/** The MET Norway product a value came from, by the name people see. */
+internal enum class Product(
+    val displayName: String
+) {
+    Nowcast("Nowcast"),
+    Locationforecast("Location Forecast")
+}
+
+/** One sensor value, the product it came from, and when MET Norway updated that product. */
 internal data class Reading(
     val value: Double,
-    val updatedAt: Instant
+    val updatedAt: Instant,
+    val product: Product
 )
 
 /**
@@ -143,12 +156,12 @@ internal class SiteWeather(
             val state = forecasts[site.deviceNumber]
             val forecast =
                 ensureNotNull(state.forecast) {
-                    invalidOperation("No Locationforecast received yet" + state.lastFailure?.let { ": $it" }.orEmpty())
+                    invalidOperation("No Location Forecast received yet" + state.lastFailure?.let { ": $it" }.orEmpty())
                 }
             val lastSuccessAt =
-                ensureNotNull(state.lastSuccessAt) { invalidOperation("No Locationforecast received yet") }
+                ensureNotNull(state.lastSuccessAt) { invalidOperation("No Location Forecast received yet") }
             ensure(Duration.between(lastSuccessAt, Instant.now(clock)) <= FORECAST_STALE_AFTER) {
-                invalidOperation("Locationforecast is stale: last successful poll at $lastSuccessAt")
+                invalidOperation("Location Forecast is stale: last successful poll at $lastSuccessAt")
             }
             forecast
         }
@@ -158,7 +171,7 @@ internal class SiteWeather(
         read: (Readings) -> Double?
     ): Either<AlpacaFailure.DeviceError, Reading> =
         readings().flatMap { readings ->
-            read(readings)?.let { Reading(it, readings.nowcast.updatedAt).right() }
+            read(readings)?.let { Reading(it, readings.nowcast.updatedAt, Product.Nowcast).right() }
                 ?: invalidOperation(
                     if (sensor == Sensor.RainRate) {
                         "Radar Coverage is '${readings.nowcast.radarCoverage.value}'"
@@ -177,12 +190,12 @@ internal class SiteWeather(
                 val step =
                     ensureNotNull(
                         forecast.stepAt(Instant.now(clock))
-                    ) { invalidOperation("The Locationforecast has no step covering now") }
+                    ) { invalidOperation("The Location Forecast has no step covering now") }
                 val value =
                     ensureNotNull(
                         read(step)
-                    ) { invalidOperation("${sensor.ascomName} is not in the current Locationforecast step") }
-                Reading(value, forecast.updatedAt)
+                    ) { invalidOperation("${sensor.ascomName} is not in the current Location Forecast step") }
+                Reading(value, forecast.updatedAt, Product.Locationforecast)
             }
         }
 }

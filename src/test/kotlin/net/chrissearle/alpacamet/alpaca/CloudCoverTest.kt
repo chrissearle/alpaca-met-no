@@ -112,7 +112,7 @@ class CloudCoverTest :
             }
         }
 
-        test("TimeSinceLastUpdate and SensorDescription for CloudCover refer to the Locationforecast") {
+        test("TimeSinceLastUpdate and SensorDescription for CloudCover refer to the Location Forecast") {
             appTest {
                 pollAll()
 
@@ -122,7 +122,7 @@ class CloudCoverTest :
                     "sensordescription",
                     "SensorName" to "CloudCover"
                 )["Value"]!!.jsonPrimitive.content shouldContain
-                    "Locationforecast"
+                    "Location Forecast"
             }
         }
 

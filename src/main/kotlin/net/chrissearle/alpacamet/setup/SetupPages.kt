@@ -30,6 +30,9 @@ import kotlinx.html.title
 import kotlinx.html.tr
 import kotlinx.html.unsafe
 import net.chrissearle.alpacamet.alpaca.DeviceType
+import net.chrissearle.alpacamet.alpaca.Product
+import net.chrissearle.alpacamet.alpaca.Sensor
+import net.chrissearle.alpacamet.alpaca.SiteWeather
 import net.chrissearle.alpacamet.forecast.ForecastStates
 import net.chrissearle.alpacamet.nowcast.SiteStates
 import net.chrissearle.alpacamet.safety.Verdict
@@ -41,6 +44,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 private const val SECONDS_PER_MINUTE = 60
 
@@ -61,7 +65,15 @@ fun Application.configureSetupPages(
     forecasts: ForecastStates,
     clock: Clock
 ) {
-    fun view(site: Site) = SiteView(site, verdicts.verdictFor(site), states, forecasts, Instant.now(clock))
+    fun view(site: Site) =
+        SiteView(
+            site,
+            verdicts.verdictFor(site),
+            states,
+            forecasts,
+            SiteWeather(site, states, forecasts, clock),
+            Instant.now(clock)
+        )
 
     routing {
         get("/setup") {
@@ -83,7 +95,7 @@ fun Application.configureSetupPages(
                     }
                 }
             } else {
-                call.respondHtml { page("${site.name} - ${type.displayName}") { siteDetails(view(site)) } }
+                call.respondHtml { page(site.name) { siteDetails(view(site)) } }
             }
         }
     }
@@ -94,16 +106,18 @@ private class SiteView(
     val verdict: Verdict,
     states: SiteStates,
     forecasts: ForecastStates,
+    weather: SiteWeather,
     val now: Instant
 ) {
     private val state = states[site.deviceNumber]
     private val forecastState = forecasts[site.deviceNumber]
-    val cloudCover: Double? = forecastState.forecast?.stepAt(now)?.cloudAreaFraction
+    val readings = Sensor.entries.associateWith { weather.read(it) }
     val forecastUpdatedAt: Instant? = forecastState.forecast?.updatedAt?.truncatedTo(ChronoUnit.SECONDS)
     val forecastFailure: String? = forecastState.lastFailure
     val updatedAt: Instant? = state.nowcast?.updatedAt?.truncatedTo(ChronoUnit.SECONDS)
     val lastSuccessAt: Instant? = state.lastSuccessAt?.truncatedTo(ChronoUnit.SECONDS)
-    val radarCoverage: String = state.nowcast?.radarCoverage?.value ?: "unknown"
+    val radarCoverage: String =
+        state.nowcast?.radarCoverage?.let { if (it.isOk) "OK" else it.value } ?: "unknown"
     val lastFailure: String? = state.lastFailure
 }
 
@@ -170,31 +184,57 @@ private fun FlowContent.sitesTable(views: List<SiteView>) {
 private fun FlowContent.siteDetails(view: SiteView) {
     val settings = view.site.safety
     section {
-        h2 { verdictBadge(view.verdict) }
+        h2 { +"Safety Monitor" }
+        p { verdictBadge(view.verdict) }
         p { withTimes(view.verdict.reason) }
-    }
-    table {
-        tbody {
-            row("Device Number", view.site.deviceNumber.toString())
-            row("Coordinates", view.site.coordinates())
-            timeRow("Nowcast updated", view.updatedAt, view.now, "no Nowcast yet")
-            timeRow("Last successful poll", view.lastSuccessAt, view.now, "none yet")
-            view.lastFailure?.let { row("Last poll failure", it) }
-            row("Radar Coverage", view.radarCoverage)
-            row("Look-ahead Window", "${settings.lookAheadMinutes} minutes")
-            row("Rain threshold", "above ${settings.rainThresholdMmPerHour} mm/h")
-            row("Dry Period", "${settings.dryPeriodMinutes} minutes")
-            row("Stale after", "${settings.staleAfterMinutes} minutes")
+        table {
+            tbody {
+                row("Device Number", view.site.deviceNumber.toString())
+                row("Coordinates", view.site.coordinates())
+                timeRow("Nowcast updated", view.updatedAt, view.now, "no Nowcast yet")
+                timeRow("Last successful poll", view.lastSuccessAt, view.now, "none yet")
+                view.lastFailure?.let { row("Last poll failure", it) }
+                row("Radar Coverage", view.radarCoverage)
+                row("Look-ahead Window", "${settings.lookAheadMinutes} minutes")
+                row("Rain threshold", "above ${settings.rainThresholdMmPerHour} mm/h")
+                row("Dry Period", "${settings.dryPeriodMinutes} minutes")
+                row("Stale after", "${settings.staleAfterMinutes} minutes")
+            }
         }
     }
     section {
-        h2 { +"Cloud cover" }
-        p { +"Information only, from MET Norway's hourly Locationforecast. It never affects Safe or Unsafe." }
+        h2 { +"Observing Conditions" }
+        table {
+            thead {
+                tr {
+                    th { +"Sensor" }
+                    th { +"Value" }
+                    th { +"From" }
+                }
+            }
+            tbody {
+                view.readings.forEach { (sensor, reading) ->
+                    tr {
+                        th { +sensor.label }
+                        reading.fold(
+                            { failure ->
+                                td { +"not available" }
+                                td { withTimes(failure.message) }
+                            },
+                            { value ->
+                                td { +"${"%.1f".format(Locale.ROOT, value.value)} ${sensor.unit}" }
+                                td { +value.product.displayName }
+                            }
+                        )
+                    }
+                }
+            }
+        }
         table {
             tbody {
-                row("Cloud cover now", view.cloudCover?.let { "$it %" } ?: "not available")
-                timeRow("Locationforecast updated", view.forecastUpdatedAt, view.now, "no Locationforecast yet")
-                view.forecastFailure?.let { row("Last Locationforecast failure", it) }
+                val forecastName = Product.Locationforecast.displayName
+                timeRow("$forecastName updated", view.forecastUpdatedAt, view.now, "no $forecastName yet")
+                view.forecastFailure?.let { row("Last $forecastName failure", it) }
             }
         }
     }
@@ -267,7 +307,7 @@ private val STYLE =
     """
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
     body { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-    table { border-collapse: collapse; width: 100%; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
     th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #8884; vertical-align: top; }
     .verdict { font-weight: 600; padding: .1rem .5rem; border-radius: .3rem; }
     .safe { background: #1a7f3733; }

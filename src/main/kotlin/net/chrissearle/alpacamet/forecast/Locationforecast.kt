@@ -59,9 +59,9 @@ class LocationforecastClient(
             val forecast =
                 Either
                     .catch { json.decodeFromString(LocationforecastDocument.serializer(), body).toLocationforecast() }
-                    .mapLeft { "Locationforecast could not be parsed: ${it.message?.lineSequence()?.firstOrNull()}" }
+                    .mapLeft { "Location Forecast could not be parsed: ${it.message?.lineSequence()?.firstOrNull()}" }
                     .bind()
-            ensure(forecast.steps.isNotEmpty()) { "Locationforecast had no steps" }
+            ensure(forecast.steps.isNotEmpty()) { "Location Forecast had no steps" }
             forecast
         }
 }

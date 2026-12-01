@@ -197,7 +197,7 @@ Typical reasons and what they mean:
 | _Rain of 0.4 mm/h expected at 21:35Z, within the Look-ahead Window_                      | Rain is forecast within the window (times are UTC).                                                  |
 | _Waiting out the Dry Period: rain last seen at 21:40Z; Safe from 21:55Z if it stays dry_ | The rain has moved on; the Site becomes Safe at the time shown unless more rain appears.             |
 | _Radar Coverage is 'temporarily unavailable'_                                            | MET Norway's radar can't see this Site right now, so rain can't be ruled out.                        |
-| _No Radar Coverage at this Site: …_ (Safe)                                               | The Site is outside the radar area. It stays Safe whatever the weather.                              |
+| _No Radar Coverage_ (Safe)                                                               | The Site is outside the radar area. It stays Safe whatever the weather.                              |
 | _Nowcast is stale: last successful poll at …_                                            | The server hasn't been able to reach met.no recently.                                                |
 | _No Nowcast received yet: …_                                                             | The server has just started, or can't reach met.no at all. The text after the colon gives the error. |
 
@@ -232,7 +232,7 @@ Polaris's safety trigger and _loop while safe_ condition work with an INDI weath
 **The weather values are errors, or 0 in Polaris**
 
 - A value is an error only when neither product can give it: no fresh Nowcast (same reasons as _always Unsafe_ below) **and** no Locationforecast from the last 2 hours. The error message gives both reasons.
-- Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. Wind gust alone failing means it has no fresh Nowcast. The Site page's _Cloud cover_ section shows the last Locationforecast error. This never affects Safe or Unsafe.
+- Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. Wind gust alone failing means it has no fresh Nowcast. The Site page's _Observing Conditions_ section shows every value, which product it came from, and the last Location Forecast error. This never affects Safe or Unsafe.
 - Polaris shows 0 instead of an error in both cases ([step 4](#4-the-weather-values)).
 
 **Polaris: alpaca-met-no isn't on the Weather card**

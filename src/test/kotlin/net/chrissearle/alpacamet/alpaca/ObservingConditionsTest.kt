@@ -124,7 +124,7 @@ class ObservingConditionsTest :
                 val error = weather("temperature")
                 error.errorNumber shouldBe INVALID_OPERATION
                 error["ErrorMessage"]!!.jsonPrimitive.content shouldContain "Nowcast is stale"
-                error["ErrorMessage"]!!.jsonPrimitive.content shouldContain "No Locationforecast"
+                error["ErrorMessage"]!!.jsonPrimitive.content shouldContain "No Location Forecast"
             }
         }
 

@@ -30,7 +30,7 @@ class ObservingConditionsDevice(
     override val description: String
         get() =
             "Weather at ${site.name} from the MET Norway radar Nowcast, with cloud cover - and anything the Nowcast " +
-                "can't give right now - from the Locationforecast. $CREDIT."
+                "can't give right now - from the Location Forecast. $CREDIT."
 
     override fun typeGet(
         member: String,
@@ -114,7 +114,7 @@ class ObservingConditionsDevice(
                 }
 
                 sensor.nowcast == null -> {
-                    "MET Norway Locationforecast ${sensor.ascomName} for ${site.name}, hourly. $CREDIT".json().right()
+                    "MET Norway Location Forecast ${sensor.ascomName} for ${site.name}, hourly. $CREDIT".json().right()
                 }
 
                 sensor.forecast == null -> {
@@ -123,7 +123,7 @@ class ObservingConditionsDevice(
 
                 else -> {
                     (
-                        "MET Norway Nowcast ${sensor.ascomName} for ${site.name}, or the hourly Locationforecast's " +
+                        "MET Norway Nowcast ${sensor.ascomName} for ${site.name}, or the hourly Location Forecast's " +
                             "when the Nowcast can't give it. $CREDIT"
                     ).json().right()
                 }

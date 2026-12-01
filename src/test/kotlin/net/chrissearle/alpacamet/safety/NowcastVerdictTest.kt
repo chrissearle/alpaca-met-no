@@ -106,7 +106,7 @@ class NowcastVerdictTest :
                 appTest {
                     pollAll(metNo.fixture("no-coverage.json")) // no precipitation_rate at all
                     client.isSafe(HOME) shouldBe true
-                    client.get("/setup").bodyAsText() shouldContain "No Radar Coverage at this Site"
+                    client.get("/setup").bodyAsText() shouldContain "No Radar Coverage"
                 }
             }
 
