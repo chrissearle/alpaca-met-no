@@ -4,18 +4,18 @@
 
 This provides:
 
-- A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/)
+- A rain safety monitor for [N.I.N.A.](https://nighttime-imaging.eu/) and [Polaris](https://polaris-astro.app.br/)
 - Weather data for [N.I.N.A.](https://nighttime-imaging.eu/) and [Polaris](https://polaris-astro.app.br/)
 
 `alpaca-met-no` is a small [ASCOM Alpaca](https://ascom-standards.org/About/Index.htm) server. It watches MET Norway's radar-based **Nowcast** and the normal **Locationforecast** for each place you image from.
 
-It can tell N.I.N.A. whether rain is on its way, so N.I.N.A. can park the mount and close the roof before the first drops arrive.
+It can tell N.I.N.A. or Polaris whether rain is on its way, so the sequence can park the mount and close the roof before the first drops arrive.
 
 It covers **the Nordic area only**, because that is where MET Norway's Nowcast has radar coverage.
 
 **Using it from N.I.N.A.?** See **[USAGE.md](USAGE.md)**: setting up a profile per Site, adding the weather, reading the safety Verdict, and troubleshooting.
 
-**Using it from Polaris?** See **[USAGE.md](USAGE.md#polaris-weather)**: connecting, and reading the values.
+**Using it from Polaris?** See **[USAGE.md](USAGE.md#polaris-safety-monitor)**: connecting the Safety Monitor and Weather cards, reading the values, and stopping a sequence when it turns Unsafe.
 
 This README covers what the server is, and how to run and build it.
 
@@ -36,6 +36,8 @@ After being Unsafe, a Site only becomes **Safe** again when the Look-ahead Windo
 
 When the server starts, it has no rain history, so it reports Safe straight away if the Look-ahead Window is dry. A redeploy therefore doesn't trigger safety actions on every rig.
 
+The server keeps track of which clients are connected in memory only, so a restart disconnects every client. Polaris treats a Safety Monitor that is no longer connected as Unsafe and doesn't reconnect it by itself, so **a restart stops a running Polaris sequence** that uses the safety monitor, until someone presses Connect again ([USAGE.md](USAGE.md#9-troubleshooting)).
+
 Every client connected to the same Site sees the same verdict and the same weather values.
 
 ## What N.I.N.A. or Polaris sees
@@ -44,8 +46,8 @@ Each Site appears as **two Alpaca devices that share one device number**:
 
 | Device                  | Use in N.I.N.A.              | Use in Polaris                                                    | Provides                                                                                                                                                                         |
 | ----------------------- | ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **SafetyMonitor**       | _Equipment → Safety Monitor_ | Not supported                                                     | `IsSafe`: the Safe/Unsafe verdict above                                                                                                                                          |
-| **ObservingConditions** | _Equipment → Weather_        | _RIGS → ASCOM / Alpaca_, then ℹ on the device row (display only) | `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection` from the Nowcast, falling back to the hourly Locationforecast. `CloudCover` (%) from the Locationforecast |
+| **SafetyMonitor**       | _Equipment → Safety Monitor_ | _RIGS → Safety Monitor_ card                                      | `IsSafe`: the Safe/Unsafe verdict above                                                                                                                                          |
+| **ObservingConditions** | _Equipment → Weather_        | _RIGS → Weather_ card, driver _Alpaca (ASCOM)_                    | `RainRate` (mm/h), `Temperature`, `Humidity`, `DewPoint`, `WindSpeed`, `WindGust`, `WindDirection` from the Nowcast, falling back to the hourly Locationforecast. `CloudCover` (%) from the Locationforecast |
 
 The Nowcast has no cloud cover, so `CloudCover` comes from MET Norway's hourly **Locationforecast**. The Locationforecast also fills in any other value the Nowcast can't give right now. For example, a Site outside the radar area gets its `RainRate` from the forecast for the current hour, and so does any Site while its Nowcast is stale. The Nowcast is always preferred when it has a value ([ADR-0003](docs/adr/0003-locationforecast-fills-observingconditions-gaps.md)). Locationforecast values are **information only and never affect Safe or Unsafe**: the Verdict uses the Nowcast alone, so a Locationforecast outage can't make a Site Unsafe, and its rain can't either.
 
@@ -61,7 +63,7 @@ Using a portable rig at several places works well with N.I.N.A. profiles:
 2. In each profile, point the Safety Monitor (and Weather, if you use it) at that place's device number.
 3. When you move, switch profile. Nothing changes on the server.
 
-Polaris has a single location per profile and doesn't remember which Alpaca weather device you connected, so there you pick the Site's device number each time you connect.
+Polaris saves the Safety Monitor and Weather devices on the **rig**, so a rig pins a Site the same way a N.I.N.A. profile does. To move, pick the other Site's devices on the rig's cards (or keep one rig per Site).
 
 Device numbers are written explicitly in the config, not taken from their order in the list. Removing a Site therefore never shifts another Site onto a number an old profile still uses. Connecting to a device number that has no Site fails with an error, instead of quietly giving you somewhere else's weather.
 
@@ -85,7 +87,7 @@ docker run -d --name alpaca-met-no \
 - **11111/tcp**: the Alpaca API and setup pages (the conventional Alpaca port).
 - **32227/udp**: Alpaca discovery, so clients can find the server by themselves. The server answers a discovery broadcast with the port of its Alpaca API (11111, or whatever `PORT` sets).
 
-Discovery is a LAN broadcast, so it only works when the server sees the LAN's broadcasts directly: on the host itself or with host networking (`--network host`), not behind Docker's default bridge network. If N.I.N.A./Polaris can't find the server, add it by host and port instead (see below). On macOS, allow Java to accept incoming connections when the firewall asks.
+Discovery is a LAN broadcast, so it only works when the server sees the LAN's broadcasts directly: on the host itself or with host networking (`--network host`), not behind Docker's default bridge network. If N.I.N.A. can't find the server, add it by host and port instead (see below). Polaris's Safety Monitor and Weather cards only list devices that **Alpaca Discover** found, so to set them up in Polaris discovery has to reach the server (see [USAGE.md](USAGE.md#polaris-safety-monitor)). On macOS, allow Java to accept incoming connections when the firewall asks.
 
 ### Configuration
 
@@ -154,7 +156,7 @@ The device's settings button opens the setup page for that Site.
 
 ## Adding it to Polaris
 
-[Polaris](https://polaris-astro.app.br/) can connect to the **ObservingConditions** device and display its values, either by discovery or by manual host and port. See [USAGE.md](USAGE.md#polaris-weather).
+[Polaris](https://polaris-astro.app.br/) (v0.98.292 or later) connects the **SafetyMonitor** on the RIGS tab's _Safety Monitor_ card and the **ObservingConditions** device on its _Weather_ card, both picked from the devices **Alpaca Discover** found. Its Safety trigger and _Loop While Safe_ then stop a sequence when the Site turns Unsafe. See [USAGE.md](USAGE.md#polaris-safety-monitor).
 
 ## Security
 

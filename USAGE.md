@@ -17,13 +17,14 @@ alpaca-met-no watches MET Norway's radar **Nowcast** for each **Site** (a named 
 
 What each app can do with them:
 
-|                     | N.I.N.A.                                                       | Polaris                                                           |
-| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Safety Monitor      | Yes: shows Safe/Unsafe, and sequences can close up when Unsafe | Read the Verdict on the Site page ([step 7](#7-why-is-it-unsafe)) |
-| Weather values      | Yes: on the Weather panel, and usable in sequences             | Yes: in the RIGS tab's ASCOM / Alpaca device list                 |
-| Remembers your Site | Yes, per N.I.N.A. profile                                      | You pick the Site when you connect                                |
+|                     | N.I.N.A.                                                       | Polaris                                                                 |
+| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Safety Monitor      | Yes: shows Safe/Unsafe, and sequences can close up when Unsafe | Yes: the Safety Monitor card shows SAFE/UNSAFE, and sequences can stop  |
+| Weather values      | Yes: on the Weather panel, and usable in sequences             | Yes: on the Weather card; its cloud and wind limits can stop a sequence |
+| Remembers your Site | Yes, per N.I.N.A. profile                                      | Yes, per rig                                                            |
+| Finding the server  | Discovery, or by host and port                                 | Discovery only (Alpaca Discover), the first time you choose the devices |
 
-The Polaris column was checked against the Polaris source in November 2026, so it may have changed since.
+The Polaris column was checked against the Polaris source for v0.98.292 (December 2026), so it may have changed since.
 
 It is a forecast from radar, not a rain sensor on your roof. It covers **the Nordic area only**.
 
@@ -61,9 +62,9 @@ This fits the way N.I.N.A. already works with profiles. Make one profile per pla
 
 Each profile already holds that place's latitude and longitude for the mount. Pointing the same profile at the matching Device Number means the mount and the rain warning always agree on where you are.
 
-### Polaris: choose the Site when you connect
+### Polaris: one rig per Site
 
-Polaris keeps one location per profile, and you connect the Alpaca weather device from the RIGS tab. You choose the Site there, by picking the device whose number is that Site's Device Number ([step 3](#polaris-weather)).
+Polaris saves the Safety Monitor and the Weather device on the **rig**, and connects them again when it starts. The rig therefore remembers the Site, like a N.I.N.A. profile. Choose the devices whose Device Number is that Site's ([step 3](#polaris-safety-monitor)). If you use one rig at several places, pick the new Site's devices on its cards when you move ([step 5](#5-moving-the-rig-to-another-site)).
 
 ---
 
@@ -90,30 +91,38 @@ Once connected, N.I.N.A. shows the device as Safe or Unsafe. Use the device's se
 
 This is optional. In the same profile, open **Equipment → Weather** and add the **ObservingConditions** device the same way, with the **same Device Number**.
 
+### Polaris: Safety Monitor
+
+Needs Polaris v0.98.292 or later.
+
+1. Open the **RIGS** tab, choose **ASCOM / Alpaca** and click **Discover & connect**. Polaris connects _every_ device it finds, so all your Sites get connected, not just the one you're at. That does no harm.
+2. Open **Accessories** and find the **Safety Monitor** card. Choose **alpaca-met-no \<Site name\>** for the Site you're at, and click **Connect**.
+3. The card shows **✓ SAFE** or **⚠ UNSAFE**. Polaris saves the choice on the rig and connects it again at startup.
+
+> ⚠️ **The cards only list what discovery found.** Adding the server under **Manual host** shows its devices in the ASCOM / Alpaca list, but not on the Safety Monitor or Weather card. If discovery can't reach the server (it runs in Kubernetes, behind Docker's default network, or across a VPN), you can't choose it on these cards. Once chosen, Polaris reconnects by the saved address and doesn't need discovery again. That address is usually the server's IP address, so choose the device again if the server's address changes.
+
 ### Polaris: Weather
 
-1. Open the **RIGS** tab and choose **ASCOM / Alpaca**.
-2. Add the server one of two ways:
-   - **Discovery:** click **Discover & connect**. Polaris connects _every_ device it finds, so all your Sites get connected, not just the one you're at. That does no harm, but make sure you read the right one.
-   - **Manual:** click **Show details** (the fields are already visible if discovery found nothing). Enter the server's address in **Manual host** and `11111` in **Port**, then click **List devices**. Find the **ObservingConditions** row whose **#** is your Site's Device Number ([step 1](#1-find-your-sites-device-number)) and click **Connect**.
-3. Click **ℹ** on that row to see the current values.
+1. Run **Discover & connect** as above, if you haven't already.
+2. On the **Weather** card, set **Driver** to **Alpaca (ASCOM)**. Until discovery has found a weather device, that choice is greyed out and marked _(not discovered)_.
+3. Choose **alpaca-met-no \<Site name\>** for the Site you're at, with the **same Device Number** as the Safety Monitor, and click **Connect**.
 
-> The values appear under **ℹ** in this device list. The RIGS tab's **Weather** card is for INDI weather devices.
+The card shows the values ([step 4](#4-the-weather-values)), and Polaris saves the choice on the rig. You can still see the raw values under **ℹ** on the device's row in the ASCOM / Alpaca list.
 
 ---
 
 ## 4. The weather values
 
-| Value          | Unit           | Taken from                                                                         |
-| -------------- | -------------- | ---------------------------------------------------------------------------------- |
-| Rain rate      | mm/h           | The Nowcast step covering _now_; otherwise the Locationforecast's amount this hour |
-| Temperature    | °C             | The Nowcast's current analysis; otherwise the Locationforecast                     |
-| Humidity       | %              | The Nowcast's current analysis; otherwise the Locationforecast                     |
-| Dew point      | °C             | Calculated from the temperature and humidity of one of the two                     |
-| Wind speed     | m/s            | The Nowcast's current analysis; otherwise the Locationforecast                     |
-| Wind gust      | m/s            | The Nowcast's current analysis only                                                |
-| Wind direction | degrees (from) | The Nowcast's current analysis; otherwise the Locationforecast                     |
-| Cloud cover    | %              | MET Norway's hourly **Locationforecast** only, for the hour covering now           |
+| Value          | Unit                | Taken from                                                                         |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------- |
+| Rain rate      | mm/h                | The Nowcast step covering _now_; otherwise the Locationforecast's amount this hour |
+| Temperature    | °C                  | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Humidity       | %                   | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Dew point      | °C                  | Calculated from the temperature and humidity of one of the two                     |
+| Wind speed     | m/s (Polaris: km/h) | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Wind gust      | m/s (Polaris: km/h) | The Nowcast's current analysis only                                                |
+| Wind direction | degrees (from)      | The Nowcast's current analysis; otherwise the Locationforecast                     |
+| Cloud cover    | %                   | MET Norway's hourly **Locationforecast** only, for the hour covering now           |
 
 The Nowcast is always used when it has the value. MET Norway's **Locationforecast**, a weather model updated about hourly, fills in when it doesn't:
 
@@ -128,7 +137,8 @@ The values are instantaneous, not averaged. Nowcast values update every few minu
 Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't available. The server reports them as _not implemented_, and the apps show that differently:
 
 - **N.I.N.A.** leaves them blank. If the server can't give a value it would normally have (see [Troubleshooting](#9-troubleshooting)), N.I.N.A. shows an error.
-- **Polaris** shows **0** for all of these cases. Pressure and the sky values always read 0. **A rain rate of 0 doesn't prove it's dry**: with neither a fresh Nowcast nor a fresh Locationforecast, Polaris still shows 0 mm/h. Cloud cover reads 0 % in the same way when the Locationforecast is missing. If a value looks too good, check the Site's page ([step 7](#7-why-is-it-unsafe)).
+- **Polaris's Weather card** leaves out any value the server can't give, so pressure and the sky values never appear. It shows no rain rate number at all: only a **RAIN** label while the rain rate is above 0. Polaris converts wind speed and gust from m/s to km/h.
+- **Polaris's ℹ view** in the ASCOM / Alpaca list shows **0** for all of these cases instead. **A rain rate of 0 there doesn't prove it's dry**: with neither a fresh Nowcast nor a fresh Locationforecast, it still shows 0 mm/h, and cloud cover reads 0 % when the Locationforecast is missing. If a value looks too good, check the Site's page ([step 7](#7-why-is-it-unsafe)).
 
 ---
 
@@ -137,7 +147,7 @@ Pressure, sky brightness, sky quality, sky temperature and star FWHM aren't avai
 1. Set up and connect the network so your app can reach the server. A VPN back home works fine.
 2. Choose the new Site:
    - **N.I.N.A.:** switch to that Site's profile, then connect the Safety Monitor (and Weather).
-   - **Polaris:** set Polaris's location for the new place as usual, then connect the ObservingConditions device with the new Site's Device Number ([step 3](#polaris-weather)).
+   - **Polaris:** set Polaris's location for the new place as usual. Then, on the rig's **Safety Monitor** and **Weather** cards, disconnect and choose the new Site's devices ([step 3](#polaris-safety-monitor)), or switch to a rig set up for that Site.
 
 Nothing changes on the server. It polls every Site all the time, so when you arrive it already knows whether rain was seen there recently.
 
@@ -147,7 +157,7 @@ Nothing changes on the server. It polls every Site all the time, so when you arr
 
 ## 6. Reading the Verdict
 
-The Verdict reaches your app through the Safety Monitor, so this applies to **N.I.N.A.** Polaris users can still read the Verdict on the Site's page ([step 7](#7-why-is-it-unsafe)).
+The Verdict reaches your app through the Safety Monitor, in both N.I.N.A. and Polaris.
 
 The server decides Safe or Unsafe for each Site, and every rig connected to that Site sees the same answer.
 
@@ -213,7 +223,14 @@ To apply your own threshold (for example, to tolerate drizzle), use the Weather 
 
 ### Polaris
 
-Polaris's safety trigger and _loop while safe_ condition work with an INDI weather device. alpaca-met-no's values are for viewing in Polaris, so set up rig protection there with an INDI weather or rain sensor.
+Polaris's **Safety** trigger and **Loop While Safe** condition have a **Use the safety monitor** option, which is on by default. With the Safety Monitor card connected ([step 3](#polaris-safety-monitor)), the sequence stops when:
+
+- the Site's Verdict is **Unsafe**, or
+- the Safety Monitor is **no longer connected**, or stops answering for about 15 seconds. Polaris treats a monitor it can't hear from as Unsafe, so a network drop or a server restart stops the run too ([Troubleshooting](#9-troubleshooting)).
+
+**Polaris applies its own weather limits as well.** The same trigger and condition stop the sequence when the **Weather** device reports cloud cover above **50 %** or wind speed above **40 km/h** (the defaults; you can change or clear them in the sequence). With alpaca-met-no on the Weather card, those are the server's values, so **the Locationforecast's cloud cover can stop a Polaris sequence**, and so can its wind speed when the Nowcast is unavailable. That is Polaris's own rule, separate from the Verdict: the Verdict itself never uses the Locationforecast. A value the server can't give never trips these limits.
+
+Polaris doesn't act on the Weather device's rain rate. Rain stops a Polaris sequence only through the Safety Monitor's Verdict.
 
 ---
 
@@ -224,35 +241,43 @@ Polaris's safety trigger and _loop while safe_ condition work with an INDI weath
 - Discovery is a LAN broadcast. It doesn't cross routers or VPNs, and it doesn't reach a server in Kubernetes or behind Docker's default network. Add the server by address instead ([step 3](#3-connecting)).
 - The server's owner may have turned discovery off.
 - On the server machine, a firewall may be blocking UDP port 32227.
+- **Polaris:** the Safety Monitor card says _Run Alpaca Discover to find safety monitors_, or the Weather card's **Alpaca (ASCOM)** driver is marked _(not discovered)_. Those cards only list what discovery found, so adding the server by address doesn't help there ([step 3](#polaris-safety-monitor)).
 
 **Connecting fails with an error about the device number**
 
 - No Site has that Device Number. Check `http://<server>:11111/setup` and fix the device in the N.I.N.A. profile. In Polaris you pick from the devices the server lists, so this doesn't come up.
 
-**The weather values are errors, or 0 in Polaris**
+**The weather values are errors, missing, or 0 in Polaris**
 
 - A value is an error only when neither product can give it: no fresh Nowcast (same reasons as _always Unsafe_ below) **and** no Locationforecast from the last 2 hours. The error message gives both reasons.
 - Cloud cover alone failing means the server has no Locationforecast from the last 2 hours. Wind gust alone failing means it has no fresh Nowcast. The Site page's _Observing Conditions_ section shows every value, which product it came from, and the last Location Forecast error. This never affects Safe or Unsafe.
-- Polaris shows 0 instead of an error in both cases ([step 4](#4-the-weather-values)).
+- Polaris's Weather card leaves the value out, and its ℹ view shows 0 instead of an error ([step 4](#4-the-weather-values)).
 
-**Polaris: alpaca-met-no isn't on the Weather card**
+**Polaris: the sequence stopped after the server restarted**
 
-- That card is for INDI weather devices. Alpaca weather devices are in the RIGS tab's ASCOM / Alpaca device list ([step 3](#polaris-weather)).
+- The server keeps track of connected clients in memory only, so a restart (or a redeploy) disconnects Polaris. Polaris treats a Safety Monitor that isn't connected as Unsafe, so the Safety trigger or Loop While Safe stops the run, and Polaris doesn't reconnect by itself.
+- Press **Connect** again on the Safety Monitor card, and on the Weather card, then restart the sequence. The card shows _Not answering_ while it is disconnected.
 
-**It's always Unsafe** (N.I.N.A.)
+**Polaris: two Polaris installs at one Site disconnect each other**
+
+- Every Polaris install identifies itself to the server the same way, so the server sees them as one client. When one disconnects the Safety Monitor or Weather device, the other is disconnected too, and its sequence stops. Reconnect it on the card.
+- The same applies within one install: disconnecting the ObservingConditions row in the ASCOM / Alpaca list also disconnects the Weather card's device.
+
+**It's always Unsafe**
 
 - Open the Site's page ([step 7](#7-why-is-it-unsafe)) and read the reason.
 - _No Nowcast received yet_ or _stale_: the server can't reach api.met.no. That's a network or server problem, not weather.
 - _Radar Coverage is 'temporarily unavailable'_: MET Norway's radar is down for the Site. It should clear on its own.
 - _Dry Period_: wait until the time shown.
 
-**It says Unsafe but the sky is clear** (N.I.N.A.)
+**It says Unsafe but the sky is clear**
 
 - Rain is forecast within the Look-ahead Window, or the Dry Period after earlier rain isn't over yet. The page says which, and when that changes.
+- **Polaris:** if the Safety Monitor card shows SAFE but the sequence still stopped, the log names the reason. It may be Polaris's own cloud cover or wind limit ([step 8](#polaris)).
 
-**IsSafe is false although the page says Safe** (N.I.N.A.)
+**IsSafe is false although the page says Safe**
 
-- Make sure the Safety Monitor is **connected** in N.I.N.A. A device that isn't connected always reads as not safe.
+- Make sure the Safety Monitor is **connected** in your app. A device that isn't connected always reads as not safe.
 
 **It says Safe, or shows no rain, but it's raining**
 
