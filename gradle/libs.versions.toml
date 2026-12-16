@@ -1,5 +1,5 @@
 [versions]
-arrow = "2.3.0.1"
+arrow = "2.4.0"
 detekt = "2.0.0-alpha.8"
 jacoco = "0.8.16"
 kotest = "6.2.7"
