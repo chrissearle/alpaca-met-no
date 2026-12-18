@@ -2,7 +2,7 @@
 arrow = "2.4.0"
 detekt = "2.0.0-alpha.8"
 jacoco = "0.8.16"
-kotest = "6.2.7"
+kotest = "6.3.0"
 kotlin = "2.5.0"
 kotlin_logging = "8.0.7"
 kotlinter = "6.0.0"
